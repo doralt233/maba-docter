@@ -1,5 +1,5 @@
-import { useRef } from 'react';
-import { BookOpen, Check, ChevronDown, ChevronUp, X } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { BookOpen, Check, ChevronDown, ChevronUp, Copy, ExternalLink, X } from 'lucide-react';
 import type {
   FontSizeLevel,
   LineHeightLevel,
@@ -43,6 +43,9 @@ const SCRIPT_OPTIONS: Array<{ value: ScriptMode; label: string }> = [
   { value: 'parallel', label: '简繁对照' },
 ];
 
+const GITHUB_RELEASES_URL = 'https://github.com/doralt233/yiguwen-reader/releases';
+const APP_VERSION = 'v1.0.2';
+
 const ORDER_OPTIONS: Array<{ value: ParallelOrder; label: string }> = [
   { value: 'tc-sc', label: '上繁下简' },
   { value: 'sc-tc', label: '上简下繁' },
@@ -62,6 +65,29 @@ export function SettingsSheet({
 }: SettingsSheetProps) {
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const scrollCtl = useAndroidSafeScroll(scrollRef, [open, settings.scriptMode]);
+  const [copiedLink, setCopiedLink] = useState(false);
+
+  const handleCopyReleasesUrl = async () => {
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(GITHUB_RELEASES_URL);
+      } else {
+        const input = document.createElement('textarea');
+        input.value = GITHUB_RELEASES_URL;
+        input.setAttribute('readonly', '');
+        input.style.position = 'fixed';
+        input.style.opacity = '0';
+        document.body.appendChild(input);
+        input.select();
+        document.execCommand('copy');
+        document.body.removeChild(input);
+      }
+      setCopiedLink(true);
+      window.setTimeout(() => setCopiedLink(false), 2000);
+    } catch {
+      // ignore clipboard errors
+    }
+  };
 
   if (!open) return null;
 
@@ -347,7 +373,6 @@ export function SettingsSheet({
           </section>
 
           {/* 重新查看引导教程入口 */}
-          <p className="text-center text-xs opacity-70">医古文精读 v1.0.1</p>
           <button
             type="button"
             onClick={() => {
@@ -364,6 +389,77 @@ export function SettingsSheet({
             <BookOpen className="w-4 h-4" />
             <span>重新查看使用引导教程</span>
           </button>
+
+          {/* 关于应用与 GitHub 发布页跳转 */}
+          <section
+            className="rounded-2xl p-4 space-y-3"
+            style={{
+              backgroundColor: 'var(--bg-elevated)',
+              border: '1px solid var(--border-subtle)',
+            }}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>
+                关于与版本更新
+              </div>
+              <span
+                className="px-2 py-0.5 rounded-full text-[11px] font-medium"
+                style={{
+                  backgroundColor: 'var(--bg-surface)',
+                  color: 'var(--text-primary)',
+                  border: '1px solid var(--border-subtle)',
+                }}
+              >
+                医古文精读 {APP_VERSION}
+              </span>
+            </div>
+
+            <p className="text-xs leading-relaxed" style={{ color: 'var(--text-muted)' }}>
+              本应用为纯离线版，不申请联网权限。点击下方按钮将调用系统浏览器打开 GitHub 发布页，方便查看更新说明并下载最新版 APK。
+            </p>
+
+            <div
+              className="rounded-xl px-3 py-2 text-[11px] break-all select-text"
+              style={{
+                backgroundColor: 'var(--bg-surface)',
+                color: 'var(--text-secondary)',
+                border: '1px dashed var(--border-subtle)',
+              }}
+            >
+              {GITHUB_RELEASES_URL}
+            </div>
+
+            <div className="flex items-center gap-2">
+              <a
+                href={GITHUB_RELEASES_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex-1 h-10 rounded-xl text-xs font-medium inline-flex items-center justify-center gap-1.5"
+                style={{
+                  backgroundColor: 'var(--accent-celadon-soft)',
+                  color: 'var(--accent-celadon)',
+                  border: '1px solid var(--accent-celadon)',
+                }}
+              >
+                <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                <span>前往 GitHub 发布页</span>
+              </a>
+
+              <button
+                type="button"
+                onClick={() => void handleCopyReleasesUrl()}
+                className="h-10 px-3.5 rounded-xl text-xs font-medium inline-flex items-center justify-center gap-1.5 shrink-0"
+                style={{
+                  backgroundColor: 'var(--bg-surface)',
+                  color: copiedLink ? 'var(--accent-cinnabar)' : 'var(--text-primary)',
+                  border: '1px solid var(--border-subtle)',
+                }}
+              >
+                {copiedLink ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                <span>{copiedLink ? '已复制' : '复制链接'}</span>
+              </button>
+            </div>
+          </section>
         </div>
       </div>
 
