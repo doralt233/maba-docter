@@ -1,0 +1,136 @@
+import { useRef } from 'react';
+import { BookOpen, Sparkles } from 'lucide-react';
+import type { Article, ScriptMode } from '../types/article';
+import { countArticleAnnotations, countArticleChars } from '../utils/segmentBuilder';
+import { useAndroidSafeScroll } from '../hooks/useAndroidSafeScroll';
+
+interface TocViewProps {
+  articles: Article[];
+  currentArticleId: string;
+  scriptMode: ScriptMode;
+  onSelectArticle: (articleId: string) => void;
+}
+
+const NUMERALS = ['壹', '贰', '叁', '肆', '伍', '陆'];
+
+export function TocView({
+  articles,
+  currentArticleId,
+  scriptMode,
+  onSelectArticle,
+}: TocViewProps) {
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  useAndroidSafeScroll(scrollRef, [articles.length]);
+
+  return (
+    <div
+      ref={scrollRef}
+      className="flex-1 min-h-0 h-full overflow-y-auto px-4 pt-[calc(env(safe-area-inset-top,0px)+1rem)] pb-[calc(env(safe-area-inset-bottom,0px)+5.5rem)]"
+      style={{ WebkitOverflowScrolling: 'touch', overscrollBehaviorY: 'contain' }}
+    >
+      <div className="max-w-2xl mx-auto">
+        <header className="mb-5">
+          <div className="flex items-center gap-2">
+            <img
+              src="./app-icon.png"
+              alt="医古文精读"
+              className="w-9 h-9 rounded-lg shrink-0 object-cover shadow-sm"
+              style={{ border: '1px solid var(--border-subtle)' }}
+            />
+            <div>
+              <h1 className="text-xl font-bold tracking-wider">医古文精读</h1>
+              <p className="text-xs font-sans" style={{ color: 'var(--text-secondary)' }}>
+                离线经典六篇 · 简繁对照 · 点词查注
+              </p>
+            </div>
+          </div>
+        </header>
+
+        <div className="space-y-3">
+          {articles.map((article, idx) => {
+            const isCurrent = article.id === currentArticleId;
+            const chars = countArticleChars(article.paragraphs);
+            const annos = countArticleAnnotations(article.paragraphs);
+            const title = scriptMode === 'tc' ? article.titleTc : article.titleSc;
+
+            return (
+              <button
+                key={article.id}
+                type="button"
+                onClick={() => onSelectArticle(article.id)}
+                className="w-full text-left rounded-2xl p-4 transition-all active:scale-[0.99]"
+                style={{
+                  backgroundColor: 'var(--bg-elevated)',
+                  border: isCurrent
+                    ? '1.5px solid var(--accent-cinnabar)'
+                    : '1px solid var(--border-subtle)',
+                }}
+              >
+                <div className="flex items-start gap-3.5">
+                  <div
+                    className="w-10 h-10 rounded-xl flex items-center justify-center text-base font-bold shrink-0 mt-0.5"
+                    style={{
+                      backgroundColor: isCurrent
+                        ? 'var(--accent-cinnabar)'
+                        : 'var(--bg-surface)',
+                      color: isCurrent ? '#FAF7F0' : 'var(--accent-cinnabar)',
+                    }}
+                  >
+                    {NUMERALS[idx] ?? idx + 1}
+                  </div>
+
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <h2 className="text-[17px] font-bold tracking-wide truncate">
+                        《{title}》
+                      </h2>
+                      {isCurrent && (
+                        <span
+                          className="shrink-0 px-2 py-0.5 rounded-full text-[11px] font-sans font-medium"
+                          style={{
+                            backgroundColor: 'var(--accent-cinnabar-soft)',
+                            color: 'var(--accent-cinnabar)',
+                          }}
+                        >
+                          在读
+                        </span>
+                      )}
+                    </div>
+
+                    <p
+                      className="text-xs font-sans mt-1 truncate"
+                      style={{ color: 'var(--text-secondary)' }}
+                    >
+                      {article.author} · {article.source}
+                    </p>
+
+                    <p
+                      className="text-xs font-sans mt-2 line-clamp-2 leading-relaxed"
+                      style={{ color: 'var(--text-muted)' }}
+                    >
+                      {article.intro}
+                    </p>
+
+                    <div
+                      className="mt-2.5 flex items-center gap-4 text-[11px] font-sans"
+                      style={{ color: 'var(--text-secondary)' }}
+                    >
+                      <span className="inline-flex items-center gap-1">
+                        <BookOpen className="w-3.5 h-3.5" style={{ color: 'var(--accent-celadon)' }} />
+                        约 {chars} 字
+                      </span>
+                      <span className="inline-flex items-center gap-1">
+                        <Sparkles className="w-3.5 h-3.5" style={{ color: 'var(--accent-cinnabar)' }} />
+                        {annos} 处重点词注
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
