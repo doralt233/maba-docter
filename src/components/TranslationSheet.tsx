@@ -12,7 +12,7 @@ interface TranslationSheetProps {
 const MODE_TITLE: Record<SelectionTranslationResult['mode'], string> = {
   char: '单字释义',
   phrase: '词组释义',
-  clause: '精准句译',
+  clause: '句读对照',
   multi: '逐句白话译文',
 };
 
@@ -208,7 +208,7 @@ export function TranslationSheet({
                     className="text-[11px] font-semibold tracking-wide"
                     style={{ color: 'var(--accent-cinnabar)' }}
                   >
-                    原文释义
+                    {result.direct.badge.startsWith('常见义') ? '字典参考，须结合原句' : '释义'}
                   </div>
                   <p
                     className="text-[16px] leading-relaxed font-semibold"
@@ -230,7 +230,7 @@ export function TranslationSheet({
                       className="text-[11px] font-medium"
                       style={{ color: 'var(--text-muted)' }}
                     >
-                      其他常见义项（非本句义）
+                      其他义项参考
                     </div>
                     <ul className="space-y-1">
                       {result.direct.otherMeanings.map((item, idx) => (
@@ -303,7 +303,7 @@ export function TranslationSheet({
                           {item.char}
                         </span>
                         <span className="mr-1.5" style={{ color: 'var(--accent-celadon)' }}>
-                          [{item.pinyin}]
+                          {item.pinyin ? '[' + item.pinyin + ']' : ''}
                         </span>
                         <span style={{ color: 'var(--text-secondary)' }}>{item.meaning}</span>
                       </div>
@@ -325,7 +325,7 @@ export function TranslationSheet({
             >
               <div className="flex items-center justify-between text-[11px]">
                 <span className="font-semibold" style={{ color: 'var(--accent-cinnabar)' }}>
-                  选中句直译
+                  {result.clausePair.exact ? '选中内容译文' : '所在整句译文'}
                 </span>
                 <span style={{ color: 'var(--text-muted)' }}>
                   第 {result.clausePair.paragraphIndex + 1} 段

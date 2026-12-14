@@ -156,7 +156,7 @@ export function OnboardingGuide({ open, onFinish }: OnboardingGuideProps) {
     {
       badge: '第三步 · 任意划词译注',
       title: '选中任意字句，逐字逐句译',
-      subtitle: '单选字出字义，单选句出句译，需语境才补上下文',
+      subtitle: '查字义、看句译，结合上下文理解',
       icon: BookOpenText,
       demo: (
         <div
@@ -192,7 +192,7 @@ export function OnboardingGuide({ open, onFinish }: OnboardingGuideProps) {
                 划选句子
               </span>
               <span style={{ color: 'var(--text-secondary)' }}>
-                长按拖动选中任意短句或长句，轻点底部浮现的「查看选中译文」即看精准白话直译。
+                长按拖动选中任意短句或长句，轻点底部浮现的「查看选中译文」查看对应译文。
               </span>
             </div>
           </div>
@@ -200,7 +200,7 @@ export function OnboardingGuide({ open, onFinish }: OnboardingGuideProps) {
       ),
       tips: [
         '支持简体、繁体、对照与注音开启状态下自由长按划选。',
-        '仅对难以脱离语境的虚词或承前省略句，自动附加「上下文理解翻译」。',
+        '标有「常见义」的是字典参考。未单独收录的片段可对照所在句理解。',
       ],
     },
     {

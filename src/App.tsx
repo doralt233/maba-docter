@@ -189,7 +189,8 @@ export default function App() {
         return prev.filter((v) => v.key !== selectedTermKey);
       }
       const plain = getParagraphPlainText(selectedTerm.paragraph, 'sc');
-      const idx = plain.indexOf(selectedTerm.segment.sc);
+      const idx = selectedTerm.paragraph.segments.slice(0, selectedTerm.paragraph.segments.indexOf(selectedTerm.segment))
+        .reduce((n, seg) => n + seg.sc.length, 0);
       const start = Math.max(0, idx - 8);
       const end = Math.min(plain.length, idx + selectedTerm.segment.sc.length + 12);
       const snippet = (start > 0 ? '…' : '') + plain.slice(start, end) + (end < plain.length ? '…' : '');

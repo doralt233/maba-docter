@@ -1,3 +1,4 @@
+import { ARTICLES } from '../data/articles';
 import type { ReaderSettings, ReadingProgress, VocabItem } from '../types/article';
 
 const SETTINGS_KEY = 'yiguwen_reader_settings_v1';
@@ -73,12 +74,23 @@ export function saveProgress(progress: ReadingProgress): void {
   }
 }
 
+// 旧版按片段序号保存收藏。正文拆分后按段落和词形重新定位，保留原收藏时间。
+export function refreshVocab(item: VocabItem): VocabItem {
+  const article = ARTICLES.find(a => a.id === item.articleId);
+  const para = article?.paragraphs.find(p => p.id === item.paragraphId);
+  if (!para) return item;
+  const matches = para.segments.filter(s => s.sc === item.sc && s.annotation);
+  const seg = matches.find(s => s.id === item.segmentId) ?? (matches.length === 1 ? matches[0] : undefined);
+  if (!seg?.annotation) return item;
+  return { ...item, key: [item.articleId, para.id, seg.id].join(':'), segmentId: seg.id, annotation: seg.annotation };
+}
+
 export function loadVocab(): VocabItem[] {
   try {
     const raw = localStorage.getItem(VOCAB_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
+    return Array.isArray(parsed) ? parsed.map(refreshVocab) : [];
   } catch {
     return [];
   }

@@ -347,6 +347,7 @@ export function SettingsSheet({
           </section>
 
           {/* 重新查看引导教程入口 */}
+          <p className="text-center text-xs opacity-70">医古文精读 v1.0.1</p>
           <button
             type="button"
             onClick={() => {

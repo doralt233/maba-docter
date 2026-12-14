@@ -1,6 +1,8 @@
 import type { Annotation } from './article';
 
 export interface SentenceTranslation {
+  /** 经核对可逐项对应的断句层级，未标记的句子不自动拆译。 */
+  split?: "clause" | "sentence" | "semicolon";
   /** 与原文严格对齐的简体原文分句 */
   src: string;
   /** 准确晓畅的现代汉语白话译文 */
@@ -54,6 +56,7 @@ export interface SelectionTranslationResult {
   direct?: DirectExplanation;
   /** 模式 3（单句/子句）：精准对应的本句/本子句译文 */
   clausePair?: {
+    exact: boolean;
     srcSc: string;
     zh: string;
     paragraphIndex: number;
