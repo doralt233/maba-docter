@@ -1,9 +1,11 @@
 import { useRef, useState } from 'react';
 import {
+  BookMarked,
   BookOpenText,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ClipboardList,
   Languages,
   Search,
   Sparkles,
@@ -33,9 +35,9 @@ export function OnboardingGuide({ open, onFinish }: OnboardingGuideProps) {
 
   const steps: GuideStep[] = [
     {
-      badge: '第一步 · 字形与注音',
-      title: '简繁一键切换 · 全文注音',
-      subtitle: '专为手机竖屏打造的古典医籍精读排版',
+      badge: '第一步 · 精读与全字注音',
+      title: '八篇经典 · 简繁切换 · 全文注音',
+      subtitle: '完整收录 8 篇医古文名篇，上下功能栏常驻不遮挡',
       icon: Languages,
       demo: (
         <div
@@ -45,7 +47,7 @@ export function OnboardingGuide({ open, onFinish }: OnboardingGuideProps) {
             border: '1px solid var(--border-subtle)',
           }}
         >
-          <div className="flex items-center gap-2 text-[11px] font-sans">
+          <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-sans">
             <span
               className="px-2 py-0.5 rounded-full font-medium"
               style={{ backgroundColor: 'var(--accent-cinnabar)', color: '#FAF7F0' }}
@@ -59,36 +61,42 @@ export function OnboardingGuide({ open, onFinish }: OnboardingGuideProps) {
                 color: 'var(--accent-celadon)',
               }}
             >
-              全字注音开关
+              全字带调注音
+            </span>
+            <span
+              className="px-2 py-0.5 rounded-full font-medium"
+              style={{ backgroundColor: 'var(--bg-elevated)', color: 'var(--text-secondary)' }}
+            >
+              含两篇《内经》选文
             </span>
           </div>
           <div
             className="rounded-xl p-3 font-serif text-[16px] leading-[2.3]"
             style={{ backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border-subtle)' }}
           >
-            <ruby className="ygw-ruby">居<rt>jū</rt></ruby>
-            <ruby className="ygw-ruby">肓<rt>huāng</rt></ruby>
-            <ruby className="ygw-ruby">之<rt>zhī</rt></ruby>
-            <ruby className="ygw-ruby">上<rt>shàng</rt></ruby>
+            <ruby className="ygw-ruby">居<rt data-pinyin="jū" aria-label="jū" /></ruby>
+            <ruby className="ygw-ruby">肓<rt data-pinyin="huāng" aria-label="huāng" /></ruby>
+            <ruby className="ygw-ruby">之<rt data-pinyin="zhī" aria-label="zhī" /></ruby>
+            <ruby className="ygw-ruby">上<rt data-pinyin="shàng" aria-label="shàng" /></ruby>
             ，
-            <ruby className="ygw-ruby">膏<rt>gāo</rt></ruby>
-            <ruby className="ygw-ruby">之<rt>zhī</rt></ruby>
-            <ruby className="ygw-ruby">下<rt>xià</rt></ruby>
+            <ruby className="ygw-ruby">膏<rt data-pinyin="gāo" aria-label="gāo" /></ruby>
+            <ruby className="ygw-ruby">之<rt data-pinyin="zhī" aria-label="zhī" /></ruby>
+            <ruby className="ygw-ruby">下<rt data-pinyin="xià" aria-label="xià" /></ruby>
             ，
-            <ruby className="ygw-ruby">若<rt>ruò</rt></ruby>
-            <ruby className="ygw-ruby">我<rt>wǒ</rt></ruby>
-            <ruby className="ygw-ruby">何<rt>hé</rt></ruby>
+            <ruby className="ygw-ruby">若<rt data-pinyin="ruò" aria-label="ruò" /></ruby>
+            <ruby className="ygw-ruby">我<rt data-pinyin="wǒ" aria-label="wǒ" /></ruby>
+            <ruby className="ygw-ruby">何<rt data-pinyin="hé" aria-label="hé" /></ruby>
             ？
           </div>
         </div>
       ),
       tips: [
-        '点击顶栏「简 / 繁」按钮即可一键在简体与古籍正字繁体之间切换。',
-        '点击顶栏「注音」即可为正文全部汉字开启或关闭带声调拼音。',
+        '收录《秦医缓和》《扁鹊传》《华佗传》《伤寒杂病论序》《养生论》《大医精诚》《黄帝内经素问序》《宝命全形论》8 篇完整原文。',
+        '点击顶栏「简 / 繁」一键切换规范简体与古籍正字；点击「注音」为正文所有汉字开启带声调拼音。',
       ],
     },
     {
-      badge: '第二步 · 点词查注',
+      badge: '第二步 · 点词查注与生词本',
       title: '轻点标注词，秒查考点',
       subtitle: '覆盖通假字、古今异义、词类活用与中医术语',
       icon: Sparkles,
@@ -134,63 +142,146 @@ export function OnboardingGuide({ open, onFinish }: OnboardingGuideProps) {
       ),
       tips: [
         '正文中带柔和朱砂虚线的重点字词，轻点即可弹出详注卡片。',
-        '点击卡片底部的「加入生词本」，随时按篇目复习并一键跳回原句。',
+        '点击卡片底部的「加入生词本」，随时在底部「生词本」按篇目复习并一键跳回原句定位。',
       ],
     },
     {
-      badge: '第三步 · 任意划词译注',
-      title: '选中任意字句，逐字逐句译',
-      subtitle: '查字义、看句译，结合上下文理解',
+      badge: '第三步 · 拖选与点首尾选词',
+      title: '两种方式选字句，逐字逐句译',
+      subtitle: '长按拖选或点顶栏「选词」点首尾两字，告别难拖的手柄',
       icon: BookOpenText,
       demo: (
         <div
-          className="rounded-2xl p-4 space-y-3 text-left"
+          className="rounded-2xl p-4 space-y-2.5 text-left text-xs font-sans"
           style={{
             backgroundColor: 'var(--bg-surface)',
             border: '1px solid var(--border-subtle)',
           }}
         >
-          <div className="space-y-1.5 text-xs font-sans">
-            <div
-              className="rounded-lg p-2.5 flex items-start gap-2"
-              style={{ backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border-subtle)' }}
+          <div
+            className="rounded-lg p-2.5 flex items-start gap-2"
+            style={{ backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border-subtle)' }}
+          >
+            <span
+              className="shrink-0 px-1.5 py-0.5 rounded font-medium"
+              style={{ backgroundColor: 'var(--accent-cinnabar-soft)', color: 'var(--accent-cinnabar)' }}
             >
+              点首尾选词
+            </span>
+            <span style={{ color: 'var(--text-secondary)' }}>
+              点顶栏「选词」后，轻点 1 字即可查单字原文义；再点末字可反向选、跨行选甚至滚动后跨段选句译。
+            </span>
+          </div>
+          <div
+            className="rounded-lg p-2.5 flex items-start gap-2"
+            style={{ backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border-subtle)' }}
+          >
+            <span
+              className="shrink-0 px-1.5 py-0.5 rounded font-medium"
+              style={{ backgroundColor: 'var(--accent-celadon-soft)', color: 'var(--accent-celadon)' }}
+            >
+              长按拖选
+            </span>
+            <span style={{ color: 'var(--text-secondary)' }}>
+              在普通阅读状态下也可直接长按拖选任意字词或句子（注音开启时不会混入拼音），点击底部浮现按钮查译。
+            </span>
+          </div>
+        </div>
+      ),
+      tips: [
+        '查单字时严格将「原文释义」与「其他常见义项」分列展示，不混在一起。',
+        '在「选词」模式下，选完后点其他字可快速重选，点「退出」即恢复普通点词查注。',
+      ],
+    },
+    {
+      badge: '第四步 · 试卷与随机抽题',
+      title: '305 题考练库 · 专项与随机测',
+      subtitle: '综合模拟卷、8 篇专项卷与广西中医药大学考频题库全收录',
+      icon: ClipboardList,
+      demo: (
+        <div
+          className="rounded-2xl p-4 space-y-2.5 text-left text-xs font-sans"
+          style={{
+            backgroundColor: 'var(--bg-surface)',
+            border: '1px solid var(--border-subtle)',
+          }}
+        >
+          <div className="grid grid-cols-3 gap-2 text-center">
+            <div className="rounded-xl p-2" style={{ backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border-subtle)' }}>
+              <div className="font-bold text-sm" style={{ color: 'var(--accent-cinnabar)' }}>A–C 卷</div>
+              <div className="text-[11px] mt-0.5" style={{ color: 'var(--text-muted)' }}>综合模拟</div>
+            </div>
+            <div className="rounded-xl p-2" style={{ backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border-subtle)' }}>
+              <div className="font-bold text-sm" style={{ color: 'var(--accent-celadon)' }}>D–K 卷</div>
+              <div className="text-[11px] mt-0.5" style={{ color: 'var(--text-muted)' }}>八篇专项</div>
+            </div>
+            <div className="rounded-xl p-2" style={{ backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border-subtle)' }}>
+              <div className="font-bold text-sm" style={{ color: 'var(--text-primary)' }}>100 题</div>
+              <div className="text-[11px] mt-0.5" style={{ color: 'var(--text-muted)' }}>考频星级</div>
+            </div>
+          </div>
+          <p className="leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
+            在「随机抽题测试」中可按题源（全库 / 广西两星以上高频 / 指定卷别）、篇目和题型自由组卷，交卷后自动判分并逐题给出解析。
+          </p>
+        </div>
+      ),
+      tips: [
+        '固定试卷支持逐题展开或顶栏「全显答案」；断句题可点「填入原文再加标点」直接断句练习。',
+        '作答记录与最近一次随机测试进度均保存在本机，中途退出可随时继续。',
+      ],
+    },
+    {
+      badge: '第五步 · 智能错题本',
+      title: '做错自动收录 · 随时手动增删',
+      subtitle: '位于「试卷」页顶部，专攻薄弱考点反复重做巩固',
+      icon: BookMarked,
+      demo: (
+        <div
+          className="rounded-2xl p-4 space-y-2.5 text-left text-xs font-sans"
+          style={{
+            backgroundColor: 'var(--bg-surface)',
+            border: '1px solid var(--border-subtle)',
+          }}
+        >
+          <div
+            className="rounded-xl p-3 flex items-center justify-between gap-2"
+            style={{ backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border-subtle)' }}
+          >
+            <div className="flex items-center gap-2">
               <span
-                className="shrink-0 px-1.5 py-0.5 rounded font-medium"
+                className="px-2 py-0.5 rounded font-semibold"
                 style={{ backgroundColor: 'var(--accent-cinnabar-soft)', color: 'var(--accent-cinnabar)' }}
               >
-                单选 1 字
+                自动收录
               </span>
-              <span style={{ color: 'var(--text-secondary)' }}>
-                如选「脉」直接显示单字拼音与字义；选多义虚词「之」「乃」则自动在下方附上下文理解。
-              </span>
+              <span style={{ color: 'var(--text-secondary)' }}>做错单选自动记录并计次</span>
             </div>
-            <div
-              className="rounded-lg p-2.5 flex items-start gap-2"
-              style={{ backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border-subtle)' }}
-            >
+          </div>
+          <div
+            className="rounded-xl p-3 flex items-center justify-between gap-2"
+            style={{ backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border-subtle)' }}
+          >
+            <div className="flex items-center gap-2">
               <span
-                className="shrink-0 px-1.5 py-0.5 rounded font-medium"
+                className="px-2 py-0.5 rounded font-semibold"
                 style={{ backgroundColor: 'var(--accent-celadon-soft)', color: 'var(--accent-celadon)' }}
               >
-                划选句子
+                手动管理
               </span>
-              <span style={{ color: 'var(--text-secondary)' }}>
-                长按拖动选中任意短句或长句，轻点底部浮现的「查看选中译文」查看对应译文。
-              </span>
+              <span style={{ color: 'var(--text-secondary)' }}>题卡一键增删，或点「添题」全库勾选</span>
             </div>
           </div>
         </div>
       ),
       tips: [
-        '支持简体、繁体与全文注音开启状态下自由长按划选。',
-        '标有「常见义」的是字典参考。未单独收录的片段可对照所在句理解。',
+        '随机测试交卷或固定卷核对解析时自动收录答错单选题，绝不提前剧透答案。',
+        '错题本支持按篇目、题型与来源筛选，并可直接重做；重做答对后可一键「已掌握，移出错题本」。',
       ],
     },
     {
-      badge: '第四步 · 离线畅读',
-      title: '简繁互通搜索 · 护眼精读',
-      subtitle: '全程零联网、零广告，打开即刻沉浸学习',
+      badge: '第六步 · 搜索、主题与更新',
+      title: '简繁拼音检索 · 护眼与版本更新',
+      subtitle: '核心学习全程离线，支持按需检查 GitHub 最新版本',
       icon: Search,
       demo: (
         <div
@@ -212,13 +303,13 @@ export function OnboardingGuide({ open, onFinish }: OnboardingGuideProps) {
             </div>
           </div>
           <p className="text-xs leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
-            内置 8 篇完整《医古文》经典原文、分篇练习、期末模拟卷与随机测试（含答案解析）与离线检索引擎：搜简体能找繁体、搜繁体也能找简体与注释。
+            搜索页支持简繁互通与无声调拼音查重点词（如输入 ruoling 查“弱龄”）；联网时可自动或在「阅读设置」中手动检测 GitHub 新版本，支持跳过本次更新。
           </p>
         </div>
       ),
       tips: [
-        '阅读进度、字号、行距、主题与生词本全部自动保存在本机。',
-        '随时可在右上角「阅读设置」最底部重新打开本引导教程。',
+        '所有课文、译注、搜索、试卷与错题本均内置本地，无网络环境也可完整学习。',
+        '随时可在右上角「阅读设置」中切换主题字号、检查更新或重新打开本引导教程。',
       ],
     },
   ];

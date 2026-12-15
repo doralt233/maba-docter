@@ -26,7 +26,7 @@ export function VocabView({
     return items.filter((it) => it.articleId === filterArticleId);
   }, [items, filterArticleId]);
 
-  useAndroidSafeScroll(scrollRef, [filtered.length, filterArticleId]);
+  useAndroidSafeScroll(scrollRef, [filtered.length, filterArticleId], false);
 
   return (
     <div className="h-full min-h-0 flex flex-col pt-[calc(env(safe-area-inset-top,0px)+1rem)] pb-[calc(env(safe-area-inset-bottom,0px)+4.5rem)] font-sans">

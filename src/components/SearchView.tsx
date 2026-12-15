@@ -24,7 +24,7 @@ export function SearchView({ articles, scriptMode, onJumpToHit }: SearchViewProp
     [articles, query, displayScript]
   );
 
-  useAndroidSafeScroll(scrollRef, [groups.length, query]);
+  useAndroidSafeScroll(scrollRef, [groups.length, query], false);
 
   const totalHits = useMemo(
     () => groups.reduce((acc, g) => acc + g.hits.length, 0),

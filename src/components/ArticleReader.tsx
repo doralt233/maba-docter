@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { BookOpenText, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Info, X } from 'lucide-react';
+import { BookOpenText, ChevronLeft, ChevronRight, Info, X } from 'lucide-react';
 import type {
   Article,
   JumpTarget,
@@ -10,7 +10,7 @@ import type {
 import { countArticleAnnotations, countArticleChars } from '../utils/segmentBuilder';
 import { buildParagraphPinyinMap } from '../utils/pinyinAnnotator';
 import { readReaderSelection, type RawSelectionContext } from '../utils/translationMatcher';
-import { useAndroidSafeScroll } from '../hooks/useAndroidSafeScroll';
+import { ScrollPager } from './ScrollPager';
 
 interface ArticleReaderProps {
   tapSelect: boolean;
@@ -61,14 +61,6 @@ export function ArticleReader({
   const [pulseSegId, setPulseSegId] = useState<string | null>(null);
   const [showIntro, setShowIntro] = useState(true);
   const [nativeSelection, setNativeSelection] = useState<RawSelectionContext | null>(null);
-  const scrollCtl = useAndroidSafeScroll(containerRef, [
-    article.id,
-    settings.scriptMode,
-    settings.showPinyin,
-    settings.fontSize,
-    settings.lineHeight,
-    showIntro,
-  ]);
 
   const activeScript = settings.scriptMode === 'tc' ? 'tc' : 'sc';
 
@@ -476,44 +468,19 @@ export function ArticleReader({
         </div>
       )}
 
-      {/* 备用快速上下翻页微控钮（保障任何国产定制 ROM 均可稳定访问底部） */}
-      {scrollCtl.isOverflowing && !pendingSelection && !tapSelect && (
-        <div
-          className="fixed right-3 bottom-[calc(env(safe-area-inset-bottom,0px)+4.4rem)] z-20 flex flex-col gap-1.5"
-          onClick={(e) => e.stopPropagation()}
-        >
-          {scrollCtl.canScrollUp && (
-            <button
-              type="button"
-              onClick={scrollCtl.pageUp}
-              className="w-8 h-8 rounded-full flex items-center justify-center shadow-sm opacity-75 active:opacity-100"
-              style={{
-                backgroundColor: 'var(--bg-elevated)',
-                color: 'var(--text-secondary)',
-                border: '1px solid var(--border-subtle)',
-              }}
-              aria-label="向上翻页"
-            >
-              <ChevronUp className="w-4 h-4" />
-            </button>
-          )}
-          {scrollCtl.canScrollDown && (
-            <button
-              type="button"
-              onClick={scrollCtl.pageDown}
-              className="w-8 h-8 rounded-full flex items-center justify-center shadow-sm opacity-75 active:opacity-100"
-              style={{
-                backgroundColor: 'var(--bg-elevated)',
-                color: 'var(--accent-celadon)',
-                border: '1px solid var(--border-subtle)',
-              }}
-              aria-label="向下翻页"
-            >
-              <ChevronDown className="w-4 h-4" />
-            </button>
-          )}
-        </div>
-      )}
+      {/* 备用快速上下翻页微控钮（独立订阅滚动状态，避免触发正文重渲染） */}
+      <ScrollPager
+        containerRef={containerRef}
+        deps={[
+          article.id,
+          settings.scriptMode,
+          settings.showPinyin,
+          settings.fontSize,
+          settings.lineHeight,
+          showIntro,
+        ]}
+        hidden={Boolean(pendingSelection) || tapSelect}
+      />
     </div>
   );
 }

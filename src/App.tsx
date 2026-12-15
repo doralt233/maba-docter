@@ -37,12 +37,23 @@ import { ArticleReader } from './components/ArticleReader';
 import { AnnotationSheet } from './components/AnnotationSheet';
 import { TranslationSheet } from './components/TranslationSheet';
 import { SettingsSheet } from './components/SettingsSheet';
+import { UpdateModal } from './components/UpdateModal';
 import { SplashScreen } from './components/SplashScreen';
 import { OnboardingGuide } from './components/OnboardingGuide';
 import { TocView } from './components/TocView';
 import { ExamView } from './components/ExamView';
 import { SearchView } from './components/SearchView';
 import { VocabView } from './components/VocabView';
+import {
+  APP_VERSION,
+  checkGithubUpdate,
+  clearSkippedVersion,
+  compareVersions,
+  getSkippedVersion,
+  setSkippedVersion as persistSkippedVersion,
+  shouldPromptUpdate,
+  type ReleaseInfo,
+} from './utils/updateChecker';
 
 export default function App() {
   const [settings, setSettings] = useState<ReaderSettings>(() => loadSettings());
@@ -78,9 +89,17 @@ export default function App() {
     useState<SelectionTranslationResult | null>(null);
   const [jumpTarget, setJumpTarget] = useState<JumpTarget | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const [updateModalRelease, setUpdateModalRelease] = useState<ReleaseInfo | null>(null);
+  const [updateModalWasSkipped, setUpdateModalWasSkipped] = useState(false);
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [updateStatusText, setUpdateStatusText] = useState<string | null>(null);
+  const [skippedVersion, setSkippedVersion] = useState<string | null>(() => getSkippedVersion());
 
   const lastBackPressRef = useRef<number>(0);
   const scrollSaveTimerRef = useRef<number | null>(null);
+  const autoCheckedRef = useRef(false);
+  const progressRef = useRef(progress);
+  progressRef.current = progress;
 
   const currentArticle = useMemo(
     () => getArticleById(progress.currentArticleId),
@@ -119,36 +138,36 @@ export default function App() {
   }, []);
 
   const handleSelectArticle = useCallback((articleId: string) => {
-    setProgress((prev) => {
-      const next = { ...prev, currentArticleId: articleId };
-      saveProgress(next);
-      return next;
-    });
+    const next = {
+      ...progressRef.current,
+      currentArticleId: articleId,
+    };
+    progressRef.current = next;
+    saveProgress(next);
+    setProgress(next);
     setActiveTab('reader');
   }, []);
 
+  // 滚动位置仅静默写入 ref 与 localStorage，避免滑动阅读期间触发顶层 App 全树重渲染导致掉帧卡顿
   const handleScrollSave = useCallback((articleId: string, scrollTop: number) => {
+    const rounded = Math.round(scrollTop);
+    progressRef.current = {
+      ...progressRef.current,
+      scrollPositions: { ...progressRef.current.scrollPositions, [articleId]: rounded },
+    };
     if (scrollSaveTimerRef.current) {
       window.clearTimeout(scrollSaveTimerRef.current);
     }
     scrollSaveTimerRef.current = window.setTimeout(() => {
-      setProgress((prev) => {
-        const next = {
-          ...prev,
-          scrollPositions: { ...prev.scrollPositions, [articleId]: Math.round(scrollTop) },
-        };
-        saveProgress(next);
-        return next;
-      });
-    }, 250);
+      saveProgress(progressRef.current);
+    }, 450);
   }, []);
 
   const handleJumpToHit = useCallback((hit: SearchHit, query: string) => {
-    setProgress((prev) => {
-      const next = { ...prev, currentArticleId: hit.articleId };
-      saveProgress(next);
-      return next;
-    });
+    const next = { ...progressRef.current, currentArticleId: hit.articleId };
+    progressRef.current = next;
+    saveProgress(next);
+    setProgress(next);
     setActiveTab('reader');
     setJumpTarget({
       articleId: hit.articleId,
@@ -160,11 +179,10 @@ export default function App() {
   }, []);
 
   const handleJumpToVocab = useCallback((item: VocabItem) => {
-    setProgress((prev) => {
-      const next = { ...prev, currentArticleId: item.articleId };
-      saveProgress(next);
-      return next;
-    });
+    const next = { ...progressRef.current, currentArticleId: item.articleId };
+    progressRef.current = next;
+    saveProgress(next);
+    setProgress(next);
     setActiveTab('reader');
     setJumpTarget({
       articleId: item.articleId,
@@ -219,6 +237,77 @@ export default function App() {
     [showToast]
   );
 
+  const handleSelectSegment = useCallback((paragraph: Paragraph, segment: TextSegment) => {
+    setSelectedTerm({ paragraph, segment });
+  }, []);
+
+  const handleExitSelect = useCallback(() => {
+    setTapSelect(false);
+  }, []);
+
+  const handleJumpConsumed = useCallback(() => {
+    setJumpTarget(null);
+  }, []);
+
+  // 启动完成（开屏与首次引导结束后）自动静默检测 GitHub 最新版本；已跳过版本不再提示
+  useEffect(() => {
+    if (showSplash || showOnboarding || autoCheckedRef.current) return;
+    autoCheckedRef.current = true;
+    let cancelled = false;
+    void checkGithubUpdate().then((res) => {
+      if (cancelled || res.status !== 'update_available') return;
+      const skipped = getSkippedVersion();
+      if (shouldPromptUpdate(res.release.version, APP_VERSION, skipped, 'auto')) {
+        setUpdateModalWasSkipped(false);
+        setUpdateModalRelease(res.release);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [showSplash, showOnboarding]);
+
+  const handleManualCheckUpdate = useCallback(async () => {
+    if (checkingUpdate) return;
+    setCheckingUpdate(true);
+    setUpdateStatusText('正在连接 GitHub 检查最新版本…');
+    const res = await checkGithubUpdate();
+    setCheckingUpdate(false);
+
+    if (res.status === 'update_available') {
+      const skipped = getSkippedVersion();
+      const wasSkipped = Boolean(skipped && compareVersions(res.release.version, skipped) <= 0);
+      setUpdateStatusText(`发现新版本 ${res.release.version}`);
+      setUpdateModalWasSkipped(wasSkipped);
+      setUpdateModalRelease(res.release);
+      return;
+    }
+
+    if (res.status === 'up_to_date') {
+      setUpdateStatusText(`当前已是最新版本（${res.currentVersion}）`);
+      showToast('当前已是最新版本');
+      return;
+    }
+
+    setUpdateStatusText(res.message);
+  }, [checkingUpdate, showToast]);
+
+  const handleSkipUpdateVersion = useCallback(
+    (version: string) => {
+      persistSkippedVersion(version);
+      setSkippedVersion(version);
+      setUpdateModalRelease(null);
+      showToast(`已跳过 ${version}，该版本不再提示`);
+    },
+    [showToast]
+  );
+
+  const handleClearSkippedVersion = useCallback(() => {
+    clearSkippedVersion();
+    setSkippedVersion(null);
+    showToast('已恢复新版本提醒');
+  }, [showToast]);
+
   const handleSplashFinish = useCallback(() => {
     setShowSplash(false);
     try {
@@ -262,6 +351,10 @@ export default function App() {
   // 安卓物理/手势返回键优先级控制
   useEffect(() => {
     return registerAndroidBackHandler(() => {
+      if (updateModalRelease) {
+        setUpdateModalRelease(null);
+        return;
+      }
       if (showOnboarding) {
         handleFinishOnboarding();
         return;
@@ -299,6 +392,7 @@ export default function App() {
       }
     });
   }, [
+    updateModalRelease,
     showOnboarding,
     handleFinishOnboarding,
     translationResult,
@@ -329,18 +423,18 @@ export default function App() {
         {activeTab === 'reader' && (
           <ArticleReader
             tapSelect={tapSelect}
-            onExitSelect={() => setTapSelect(false)}
+            onExitSelect={handleExitSelect}
             article={currentArticle}
             articles={ARTICLES}
             settings={settings}
             savedKeys={savedKeys}
             jumpTarget={jumpTarget}
             initialScrollTop={progress.scrollPositions[currentArticle.id] ?? 0}
-            onSelectSegment={(paragraph, segment) => setSelectedTerm({ paragraph, segment })}
+            onSelectSegment={handleSelectSegment}
             onRequestTranslate={handleRequestTranslate}
             onSelectArticle={handleSelectArticle}
             onScrollSave={handleScrollSave}
-            onJumpConsumed={() => setJumpTarget(null)}
+            onJumpConsumed={handleJumpConsumed}
           />
         )}
 
@@ -406,9 +500,21 @@ export default function App() {
       <SettingsSheet
         open={settingsOpen}
         settings={settings}
+        checkingUpdate={checkingUpdate}
+        updateStatusText={updateStatusText}
+        skippedVersion={skippedVersion}
+        onCheckUpdate={() => void handleManualCheckUpdate()}
+        onClearSkippedVersion={handleClearSkippedVersion}
         onUpdate={updateSettings}
         onReplayOnboarding={() => setShowOnboarding(true)}
         onClose={() => setSettingsOpen(false)}
+      />
+
+      <UpdateModal
+        release={updateModalRelease}
+        wasPreviouslySkipped={updateModalWasSkipped}
+        onSkipVersion={handleSkipUpdateVersion}
+        onDismiss={() => setUpdateModalRelease(null)}
       />
 
       <OnboardingGuide open={showOnboarding} onFinish={handleFinishOnboarding} />

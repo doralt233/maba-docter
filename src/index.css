@@ -252,7 +252,13 @@ ruby.ygw-ruby rt {
   animation: jumpPulse 2.5s ease-out forwards;
 }
 
-/* 细滚动条 */
+/* 细滚动条与移动端原生合成器滚动优化 */
+.overflow-y-auto {
+  touch-action: pan-y;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
+}
+
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }

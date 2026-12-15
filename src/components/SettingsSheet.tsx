@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { BookOpen, Check, ChevronDown, ChevronUp, Copy, ExternalLink, X } from 'lucide-react';
+import { BookOpen, Check, ChevronDown, ChevronUp, Copy, ExternalLink, RefreshCw, X } from 'lucide-react';
 import type {
   FontSizeLevel,
   LineHeightLevel,
@@ -8,10 +8,16 @@ import type {
   ThemeMode,
 } from '../types/article';
 import { useAndroidSafeScroll } from '../hooks/useAndroidSafeScroll';
+import { APP_VERSION, GITHUB_RELEASES_URL } from '../utils/updateChecker';
 
 interface SettingsSheetProps {
   open: boolean;
   settings: ReaderSettings;
+  checkingUpdate: boolean;
+  updateStatusText: string | null;
+  skippedVersion: string | null;
+  onCheckUpdate: () => void;
+  onClearSkippedVersion: () => void;
   onUpdate: (patch: Partial<ReaderSettings>) => void;
   onReplayOnboarding: () => void;
   onClose: () => void;
@@ -41,9 +47,6 @@ const SCRIPT_OPTIONS: Array<{ value: ScriptMode; label: string }> = [
   { value: 'tc', label: '繁体' },
 ];
 
-const GITHUB_RELEASES_URL = 'https://github.com/doralt233/yiguwen-reader/releases';
-const APP_VERSION = 'v1.0.6';
-
 /**
  * 全屏阅读设置表单页：
  * 严格遵循安卓端滚动兼容性规范——全屏弹窗、单一主纵向滚动区（min-h-0 + overflow-y-auto）、
@@ -52,6 +55,11 @@ const APP_VERSION = 'v1.0.6';
 export function SettingsSheet({
   open,
   settings,
+  checkingUpdate,
+  updateStatusText,
+  skippedVersion,
+  onCheckUpdate,
+  onClearSkippedVersion,
   onUpdate,
   onReplayOnboarding,
   onClose,
@@ -385,8 +393,58 @@ export function SettingsSheet({
             </div>
 
             <p className="text-xs leading-relaxed" style={{ color: 'var(--text-muted)' }}>
-              本应用为纯离线版，不申请联网权限。点击下方按钮将调用系统浏览器打开 GitHub 发布页，方便查看更新说明并下载最新版 APK。
+              所有课文、译注、搜索、试卷与错题本均 100% 本地离线可用；联网权限仅用于按需检查 GitHub Releases 最新版本。
             </p>
+
+            {/* 手动检查更新 */}
+            <button
+              type="button"
+              onClick={onCheckUpdate}
+              disabled={checkingUpdate}
+              className="w-full h-10 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5 disabled:opacity-60"
+              style={{
+                backgroundColor: 'var(--accent-cinnabar-soft)',
+                color: 'var(--accent-cinnabar)',
+                border: '1px solid var(--accent-cinnabar)',
+              }}
+            >
+              <RefreshCw className={`w-3.5 h-3.5 shrink-0 ${checkingUpdate ? 'animate-spin' : ''}`} />
+              <span>{checkingUpdate ? '正在检查 GitHub 最新版本…' : '手动检查更新'}</span>
+            </button>
+
+            {updateStatusText && (
+              <div
+                className="rounded-xl px-3 py-2 text-[11px] leading-relaxed"
+                style={{
+                  backgroundColor: 'var(--bg-surface)',
+                  color: 'var(--text-secondary)',
+                  border: '1px solid var(--border-subtle)',
+                }}
+              >
+                {updateStatusText}
+              </div>
+            )}
+
+            {skippedVersion && (
+              <div
+                className="rounded-xl px-3 py-2 text-[11px] flex items-center justify-between gap-2"
+                style={{
+                  backgroundColor: 'var(--bg-surface)',
+                  color: 'var(--text-muted)',
+                  border: '1px dashed var(--border-subtle)',
+                }}
+              >
+                <span>已跳过 {skippedVersion} 的自动更新提醒</span>
+                <button
+                  type="button"
+                  onClick={onClearSkippedVersion}
+                  className="shrink-0 font-medium underline"
+                  style={{ color: 'var(--accent-celadon)' }}
+                >
+                  恢复提醒
+                </button>
+              </div>
+            )}
 
             <div
               className="rounded-xl px-3 py-2 text-[11px] break-all select-text"

@@ -24,6 +24,7 @@ import {
   type WrongBookEntry,
 } from '../utils/exam';
 import { useAndroidSafeScroll } from '../hooks/useAndroidSafeScroll';
+import { ScrollPager } from './ScrollPager';
 
 interface WrongBookViewProps {
   entries: WrongBookEntry[];
@@ -97,12 +98,6 @@ export function WrongBookView({
     });
   }, [pickerSource, pickerType, pickerQuery]);
 
-  const scrollCtl = useAndroidSafeScroll(scrollRef, [
-    filteredItems.length,
-    revealAll,
-    Object.keys(revealedIds).length,
-    Object.keys(practiceAnswers).length,
-  ]);
   const pickerScrollCtl = useAndroidSafeScroll(pickerScrollRef, [
     pickerOpen,
     pickerItems.length,
@@ -769,40 +764,16 @@ export function WrongBookView({
       </div>
 
       {/* 备用快速上下翻页微控钮 */}
-      {scrollCtl.isOverflowing && !pickerOpen && (
-        <div className="fixed right-3 bottom-[calc(env(safe-area-inset-bottom,0px)+4.4rem)] z-20 flex flex-col gap-1.5">
-          {scrollCtl.canScrollUp && (
-            <button
-              type="button"
-              onClick={scrollCtl.pageUp}
-              className="w-8 h-8 rounded-full flex items-center justify-center shadow-sm opacity-80"
-              style={{
-                backgroundColor: 'var(--bg-elevated)',
-                color: 'var(--text-secondary)',
-                border: '1px solid var(--border-subtle)',
-              }}
-              aria-label="向上翻页"
-            >
-              <ChevronUp className="w-4 h-4" />
-            </button>
-          )}
-          {scrollCtl.canScrollDown && (
-            <button
-              type="button"
-              onClick={scrollCtl.pageDown}
-              className="w-8 h-8 rounded-full flex items-center justify-center shadow-sm opacity-80"
-              style={{
-                backgroundColor: 'var(--bg-elevated)',
-                color: 'var(--accent-celadon)',
-                border: '1px solid var(--border-subtle)',
-              }}
-              aria-label="向下翻页"
-            >
-              <ChevronDown className="w-4 h-4" />
-            </button>
-          )}
-        </div>
-      )}
+      <ScrollPager
+        containerRef={scrollRef}
+        deps={[
+          filteredItems.length,
+          revealAll,
+          Object.keys(revealedIds).length,
+          Object.keys(practiceAnswers).length,
+        ]}
+        hidden={pickerOpen}
+      />
 
       {/* 全屏手动添题弹窗（遵循安卓单纵向滚动与备用翻页规范） */}
       {pickerOpen && (

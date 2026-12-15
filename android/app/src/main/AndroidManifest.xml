@@ -35,5 +35,6 @@
         </provider>
     </application>
 
-    <!-- 完全离线应用，不申请网络或任何敏感系统权限 -->
+    <!-- 仅用于按需检查 GitHub Releases 新版本；所有学习内容与数据仍 100% 离线本地运行，不申请任何其他敏感权限 -->
+    <uses-permission android:name="android.permission.INTERNET" />
 </manifest>

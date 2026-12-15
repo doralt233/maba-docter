@@ -20,7 +20,7 @@ export function TocView({
   onSelectArticle,
 }: TocViewProps) {
   const scrollRef = useRef<HTMLDivElement | null>(null);
-  useAndroidSafeScroll(scrollRef, [articles.length]);
+  useAndroidSafeScroll(scrollRef, [articles.length], false);
 
   return (
     <div
@@ -40,7 +40,7 @@ export function TocView({
             <div>
               <h1 className="text-xl font-bold tracking-wider">医古文精读</h1>
               <p className="text-xs font-sans" style={{ color: 'var(--text-secondary)' }}>
-                离线经典八篇 · 简繁对照 · 点词查注
+                离线经典八篇 · 简繁切换 · 全文注音 · 点词查注
               </p>
             </div>
           </div>
@@ -58,7 +58,7 @@ export function TocView({
                 key={article.id}
                 type="button"
                 onClick={() => onSelectArticle(article.id)}
-                className="w-full text-left rounded-2xl p-4 transition-all active:scale-[0.99]"
+                className="w-full text-left rounded-2xl p-4 transition-opacity active:opacity-85"
                 style={{
                   backgroundColor: 'var(--bg-elevated)',
                   border: isCurrent

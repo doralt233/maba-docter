@@ -122,7 +122,29 @@ try {
   assert.equal(removeWrongQuestion(batchRes.entries, batchChoices[0].id).length, 0)
   assert.equal(recordWrongQuestion([], 'non-existent-id', 'A', 7000).length, 0)
 
-  console.log('11 套卷及广西题库、305 题、原文对照、随机抽题、计分与错题本检查通过')
+  const {
+    APP_VERSION,
+    compareVersions,
+    normalizeVersion,
+    shouldPromptUpdate,
+  } = await load('utils/updateChecker')
+  assert.equal(APP_VERSION, 'v1.0.7')
+  assert.equal(normalizeVersion('1.0.8'), 'v1.0.8')
+  assert.equal(normalizeVersion('V1.2.0'), 'v1.2.0')
+  assert.equal(compareVersions('v1.0.8', 'v1.0.7'), 1)
+  assert.equal(compareVersions('v1.0.10', 'v1.0.9'), 1)
+  assert.equal(compareVersions('v1.0.7', '1.0.7'), 0)
+  assert.equal(compareVersions('v1.0.6', 'v1.0.7'), -1)
+  // 自动检测：跳过某版本后不再提示，出现更高版本重新提示
+  assert.equal(shouldPromptUpdate('v1.0.8', 'v1.0.7', null, 'auto'), true)
+  assert.equal(shouldPromptUpdate('v1.0.8', 'v1.0.7', 'v1.0.8', 'auto'), false)
+  assert.equal(shouldPromptUpdate('v1.0.9', 'v1.0.7', 'v1.0.8', 'auto'), true)
+  assert.equal(shouldPromptUpdate('v1.0.7', 'v1.0.7', null, 'auto'), false)
+  // 手动检测：即使曾跳过仍展示新版本供用户决定
+  assert.equal(shouldPromptUpdate('v1.0.8', 'v1.0.7', 'v1.0.8', 'manual'), true)
+  assert.equal(shouldPromptUpdate('v1.0.7', 'v1.0.7', null, 'manual'), false)
+
+  console.log('11 套卷及广西题库、305 题、原文对照、随机抽题、计分、错题本与更新检测检查通过')
 } finally {
   await server.close()
 }

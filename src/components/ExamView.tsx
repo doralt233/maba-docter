@@ -22,9 +22,7 @@ import {
   BookMarked,
   Check,
   CheckCircle2,
-  ChevronDown,
   ChevronRight,
-  ChevronUp,
   ClipboardList,
   Clock,
   Eye,
@@ -35,7 +33,7 @@ import {
 } from 'lucide-react';
 import { EXAM_PAPERS } from '../data/exams';
 import type { ExamPaper, ExamQuestion } from '../types/exam';
-import { useAndroidSafeScroll } from '../hooks/useAndroidSafeScroll';
+import { ScrollPager } from './ScrollPager';
 
 interface ExamViewProps {
   selectedPaperId: string | null;
@@ -139,14 +137,6 @@ export function ExamView({ selectedPaperId, onSelectPaper }: ExamViewProps) {
   // 返回键或切换页面时也要结算刚作答的题，不能拿新页面的试卷替代旧卷。
   const latestAnswers = useRef(allAnswers);
   latestAnswers.current = allAnswers;
-
-  const listScrollCtl = useAndroidSafeScroll(listScrollRef, [selectedPaperId, wrongBook.length]);
-  const paperScrollCtl = useAndroidSafeScroll(paperScrollRef, [
-    selectedPaperId,
-    revealAll, submitted,
-    Object.keys(revealedIds).length,
-    autoAddedNotice,
-  ]);
 
   useEffect(() => {
     try {
@@ -275,7 +265,7 @@ export function ExamView({ selectedPaperId, onSelectPaper }: ExamViewProps) {
           <button
             type="button"
             onClick={() => onSelectPaper(WRONG_BOOK_ID)}
-            className="wrong-book-banner w-full text-left rounded-2xl mb-4 p-4 flex items-center justify-between gap-3 transition-all active:scale-[0.99]"
+            className="wrong-book-banner w-full text-left rounded-2xl mb-4 p-4 flex items-center justify-between gap-3 transition-opacity active:opacity-85"
           >
             <div className="flex items-start gap-3 min-w-0">
               <div
@@ -332,7 +322,7 @@ export function ExamView({ selectedPaperId, onSelectPaper }: ExamViewProps) {
                   key={paper.id}
                   type="button"
                   onClick={() => onSelectPaper(paper.id)}
-                  className="w-full text-left rounded-2xl p-4 transition-all active:scale-[0.99]"
+                  className="w-full text-left rounded-2xl p-4 transition-opacity active:opacity-85"
                   style={{
                     backgroundColor: 'var(--bg-elevated)',
                     border: '1px solid var(--border-subtle)',
@@ -421,40 +411,7 @@ export function ExamView({ selectedPaperId, onSelectPaper }: ExamViewProps) {
           </div>
         </div>
 
-        {listScrollCtl.isOverflowing && (
-          <div className="fixed right-3 bottom-[calc(env(safe-area-inset-bottom,0px)+4.4rem)] z-20 flex flex-col gap-1.5">
-            {listScrollCtl.canScrollUp && (
-              <button
-                type="button"
-                onClick={listScrollCtl.pageUp}
-                className="w-8 h-8 rounded-full flex items-center justify-center shadow-sm opacity-80"
-                style={{
-                  backgroundColor: 'var(--bg-elevated)',
-                  color: 'var(--text-secondary)',
-                  border: '1px solid var(--border-subtle)',
-                }}
-                aria-label="向上翻页"
-              >
-                <ChevronUp className="w-4 h-4" />
-              </button>
-            )}
-            {listScrollCtl.canScrollDown && (
-              <button
-                type="button"
-                onClick={listScrollCtl.pageDown}
-                className="w-8 h-8 rounded-full flex items-center justify-center shadow-sm opacity-80"
-                style={{
-                  backgroundColor: 'var(--bg-elevated)',
-                  color: 'var(--accent-celadon)',
-                  border: '1px solid var(--border-subtle)',
-                }}
-                aria-label="向下翻页"
-              >
-                <ChevronDown className="w-4 h-4" />
-              </button>
-            )}
-          </div>
-        )}
+        <ScrollPager containerRef={listScrollRef} deps={[selectedPaperId, wrongBook.length]} />
       </div>
     );
   }
@@ -862,40 +819,16 @@ export function ExamView({ selectedPaperId, onSelectPaper }: ExamViewProps) {
       </div>
 
       {/* 备用快速上下翻页微控钮 */}
-      {paperScrollCtl.isOverflowing && (
-        <div className="fixed right-3 bottom-[calc(env(safe-area-inset-bottom,0px)+4.4rem)] z-20 flex flex-col gap-1.5">
-          {paperScrollCtl.canScrollUp && (
-            <button
-              type="button"
-              onClick={paperScrollCtl.pageUp}
-              className="w-8 h-8 rounded-full flex items-center justify-center shadow-sm opacity-80"
-              style={{
-                backgroundColor: 'var(--bg-elevated)',
-                color: 'var(--text-secondary)',
-                border: '1px solid var(--border-subtle)',
-              }}
-              aria-label="向上翻页"
-            >
-              <ChevronUp className="w-4 h-4" />
-            </button>
-          )}
-          {paperScrollCtl.canScrollDown && (
-            <button
-              type="button"
-              onClick={paperScrollCtl.pageDown}
-              className="w-8 h-8 rounded-full flex items-center justify-center shadow-sm opacity-80"
-              style={{
-                backgroundColor: 'var(--bg-elevated)',
-                color: 'var(--accent-celadon)',
-                border: '1px solid var(--border-subtle)',
-              }}
-              aria-label="向下翻页"
-            >
-              <ChevronDown className="w-4 h-4" />
-            </button>
-          )}
-        </div>
-      )}
+      <ScrollPager
+        containerRef={paperScrollRef}
+        deps={[
+          selectedPaperId,
+          revealAll,
+          submitted,
+          Object.keys(revealedIds).length,
+          autoAddedNotice,
+        ]}
+      />
     </div>
   );
 }
