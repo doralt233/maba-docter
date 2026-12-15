@@ -1,3 +1,5 @@
+import { suwenxu } from './07-suwenxu';
+import { baoming } from './08-baoming';
 import type { Article } from '../../types/article';
 import { qinyihuanhe } from './01-qinyihuanhe';
 import { bianquezhuan } from './02-bianquezhuan';
@@ -13,6 +15,7 @@ export const ARTICLES: Article[] = [
   shanghanzabinglunxu,
   yangshenglun,
   dayijingcheng,
+  suwenxu, baoming,
 ];
 
 export function getArticleById(id: string): Article {

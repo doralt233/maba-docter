@@ -8,6 +8,10 @@ try {
   const { selectionGlosses } = await load('data/selectionGlosses');
   const { matchSelectionToTranslations: match } = await load('utils/translationMatcher');
   const clean = s => s.replace(/[^\p{Script=Han}]/gu, '');
+  const { buildParagraphPinyinMap } = await load('utils/pinyinAnnotator');
+  const { searchArticles } = await load('utils/searchEngine');
+  assert.equal(searchArticles(ARTICLES, 'ruoling')[0].article.id,'suwenxu');
+  assert.equal(searchArticles(ARTICLES, '間不容瞚')[0].article.id,'baoming');
   const missing = new Map();
   const samples = {};
   let splits = 0, positions = 0, annotations = 0, sentences = 0, glosses = 0;
@@ -16,6 +20,11 @@ try {
     for (const p of a.paragraphs) {
       const sc = clean(p.segments.map(s => s.sc).join(''));
       const tc = clean(p.segments.map(s => s.tc).join(''));
+      const syllables = script => [...buildParagraphPinyinMap(p,script).values()].flat()
+        .filter(item=>clean(item.char)).map(item=>item.pinyin);
+      const py = syllables('sc');
+      assert.equal(py.length,sc.length);
+      assert.deepEqual(syllables('tc'),py);
       const lookup = (at, n, t = sc) => match(a, ARTICLES, tr, {
         selectedText: t.slice(at, at+n), startParaId: p.id, endParaId: p.id, startCleanOffset: at, endCleanOffset: at+n,
       });
@@ -44,6 +53,8 @@ try {
         for (let i = offset; i < offset+n; i++) {
           const result = lookup(i,1);
           assert.equal(result?.direct?.termSc,sc[i],p.id + ' ' + i);
+          assert.ok(py[i],p.id+' '+i);
+          assert.equal(result.direct.pinyin.split('/')[0].trim(),py[i],p.id+' '+sc[i]);
           assert.equal(result.contextSentences[0].sentenceIndex,idx);
           assert.deepEqual(lookup(i,1,tc)?.direct,result.direct);
           if (result.direct.badge === '结合原句') missing.set(sc[i],(missing.get(sc[i]) || 0)+1);
@@ -84,6 +95,10 @@ try {
   console.log({splits, positions, annotations, sentences, glosses, missing:missing.size, missingPositions:[...missing.values()].reduce((a,b)=>a+b,0)});
   assert.equal(missing.size,0);
   const {refreshVocab} = await load('utils/storage');
+  assert.equal(samples.sx2('藏之').direct.pinyin,'cáng');
+  assert.equal(samples.sx3('华公').direct.pinyin,'huà');
+  assert.equal(samples.bm3('夫人生').direct.pinyin,'fú');
+  assert.equal(samples.bm5('和之者').direct.pinyin,'hè');
   const oldItem = {articleId:'huatuozhuan', paragraphId:'h1', segmentId:'h1-s8',sc:'行差', addedAt:123};
   const updated = refreshVocab(oldItem);
   assert.equal(updated.annotation.pinyin,'xíng chài');

@@ -66,6 +66,8 @@ export default function App() {
     }
   });
   const [activeTab, setActiveTab] = useState<ActiveTab>('reader');
+  const [tapSelect, setTapSelect] = useState(false);
+  useEffect(() => { if (activeTab !== 'reader') setTapSelect(false); }, [activeTab]);
   const [selectedExamPaperId, setSelectedExamPaperId] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [selectedTerm, setSelectedTerm] = useState<{
@@ -276,6 +278,10 @@ export default function App() {
         setSettingsOpen(false);
         return;
       }
+      if (tapSelect) {
+        setTapSelect(false);
+        return;
+      }
       if (activeTab === 'exams' && selectedExamPaperId) {
         setSelectedExamPaperId(null);
         return;
@@ -298,6 +304,7 @@ export default function App() {
     translationResult,
     selectedTerm,
     settingsOpen,
+    tapSelect,
     activeTab,
     selectedExamPaperId,
     showToast,
@@ -307,6 +314,8 @@ export default function App() {
     <div className="relative h-full w-full flex flex-col overflow-hidden">
       {activeTab === 'reader' && (
         <TopBar
+          tapSelect={tapSelect}
+          onToggleSelect={() => setTapSelect(prev => !prev)}
           article={currentArticle}
           settings={settings}
           onToggleScript={toggleScriptMode}
@@ -319,6 +328,8 @@ export default function App() {
       <main className="flex-1 min-h-0 w-full flex flex-col overflow-hidden">
         {activeTab === 'reader' && (
           <ArticleReader
+            tapSelect={tapSelect}
+            onExitSelect={() => setTapSelect(false)}
             article={currentArticle}
             articles={ARTICLES}
             settings={settings}

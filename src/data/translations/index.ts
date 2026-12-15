@@ -1,3 +1,5 @@
+import { suwenxuTranslations } from './07-suwenxu';
+import { baomingTranslations } from './08-baoming';
 import type { ArticleTranslations } from '../../types/translation';
 import { qinyihuanheTranslations } from './01-qinyihuanhe';
 import { bianquezhuanTranslations } from './02-bianquezhuan';
@@ -13,4 +15,5 @@ export const ARTICLE_TRANSLATIONS: Record<string, ArticleTranslations> = {
   shanghanzabinglunxu: shanghanzabinglunxuTranslations,
   yangshenglun: yangshenglunTranslations,
   dayijingcheng: dayijingchengTranslations,
+  suwenxu: suwenxuTranslations, baoming: baomingTranslations,
 };

@@ -11,7 +11,7 @@ interface TocViewProps {
   onSelectArticle: (articleId: string) => void;
 }
 
-const NUMERALS = ['壹', '贰', '叁', '肆', '伍', '陆'];
+const NUMERALS = ['壹', '贰', '叁', '肆', '伍', '陆', '柒', '捌'];
 
 export function TocView({
   articles,
@@ -40,7 +40,7 @@ export function TocView({
             <div>
               <h1 className="text-xl font-bold tracking-wider">医古文精读</h1>
               <p className="text-xs font-sans" style={{ color: 'var(--text-secondary)' }}>
-                离线经典六篇 · 简繁对照 · 点词查注
+                离线经典八篇 · 简繁对照 · 点词查注
               </p>
             </div>
           </div>

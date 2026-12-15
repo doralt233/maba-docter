@@ -20,13 +20,9 @@ function stripPunct(str: string): string {
   return str.replace(STRIP_PUNCT_RE, '');
 }
 
-/**
- * 克隆 Range 内容并移除 <rt> 注音与标记为 data-ignore-selection 的角标，提取纯净原文
- */
+// 注音使用 CSS 生成内容，Range 只包含正文，无须在每次拖动时克隆整段 DOM。
 export function extractCleanRangeText(range: Range): string {
-  const fragment = range.cloneContents();
-  fragment.querySelectorAll('rt, [data-ignore-selection="true"]').forEach((node) => node.remove());
-  return (fragment.textContent ?? '').replace(/\s+/g, '').trim();
+  return range.toString().replace(/\s+/g, '');
 }
 
 function getCleanOffsetInContainer(container: Element, node: Node, offset: number): number {

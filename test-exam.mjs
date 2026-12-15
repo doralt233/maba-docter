@@ -24,30 +24,32 @@ try {
   } = await load('utils/exam')
   const texts = new Map(ARTICLES.map(a => ['《'+a.titleSc+'》',
     clean(a.paragraphs.flatMap(p => p.segments.map(s => s.sc)).join(''))]))
-  assert.equal(bank.length,171)
+  assert.equal(bank.length,305)
   assert.equal(new Set(bank.map(x=>x.q.id)).size, bank.length)
   assert.equal(new Set(bank.map(x=>x.q.stem.trim())).size,bank.length)
   const keys = ['BCBBCCBCBC','BBCABCBABB','CBBABBABDB','DBCDDBABBB','CDACCACBDD',
-    'CDDCABBDDC','BDDDDBACCB','BBBCBCDCBA','DCBADCDCBA']
+    'CDDCABBDDC','BDDDDBACCB','BBBCBCDCBA','DCBADCDCBA','BDACBADCAB','CADBACDBAC','ACDDAAACCCDCACBBDDACDBAADBBDBBCAAEBDDBBBBBDABDABABBDCCBE']
   assert.equal(EXAM_PAPERS.length,keys.length)
   for (const [i,p] of EXAM_PAPERS.entries()) {
     const qs = p.sections.flatMap(s=>s.questions)
-    assert.equal(qs.length,i<3?23:17)
+    assert.equal(qs.length,p.id==='gx-bank'?100:i<3?23:17)
     assert.equal(qs.reduce((n,q)=>n+q.score,0),p.totalScore)
     assert.equal(p.totalScore,100)
     assert.equal(qs.filter(q=>q.options).map(q=>q.answer).join(''),keys[i])
     const answers = Object.fromEntries(qs.map(q=>[q.id,q.answer]))
     const stats = statsFor(p,answers)
     assert.equal(stats.answered,qs.length)
-    assert.equal(stats.correctChoices,10)
+    assert.equal(stats.correctChoices,keys[i].length)
     assert.equal(stats.earnedScore,stats.maxChoiceScore)
   }
   for (const {q,type} of bank) {
-    assert(q.stem.trim() && q.answer.trim() && q.analysis.trim() && texts.has(q.sourceTag),q.id)
+    assert(q.stem.trim() && q.answer.trim() && q.analysis.trim() && (q.origins?.length || texts.has(q.sourceTag)),q.id)
     if (type==='single_choice') {
-      assert.equal(q.options.map(o=>o.key).join(''),'ABCD')
-      assert.equal(new Set(q.options.map(o=>o.text.trim())).size,4)
+      assert.equal(q.options.map(o=>o.key).join(''),q.options.length===5?'ABCDE':'ABCD')
+      assert.equal(new Set(q.options.map(o=>o.text.trim())).size,q.options.length)
+      assert(q.options.some(o=>o.key===q.answer))
     }
+    if (q.origins) continue
     if (type==='punctuation') {
       assert.equal(clean(q.answer),clean(q.stem),q.id)
       assert.equal(statsFor(randomPaper([q.id]),{[q.id]:q.stem}).answered,0)
@@ -60,10 +62,16 @@ try {
       assert(texts.get(q.sourceTag).includes(clean(part)),q.id+' '+part)
     }
   }
-  assert.equal(sources.length,6)
+  assert.equal(texts.size,8)
+  assert.equal(poolFor('','','gx').length,100)
+  assert.equal(poolFor('','','frequent').length,26)
+  assert.equal(bank.filter(x=>x.q.options?.length===5).length,23)
+  assert.equal(bankById.get('gx-035').q.answer,'B')
+  assert.equal(bankById.get('gx-085').q.sourceTag,'《伤寒杂病论序》')
+  assert.equal(bankById.get('gx-092').q.sourceTag,'《扁鹊传》')
   for (const source of ['',...sources]) for (const type of ['',...Object.keys(labels)]) {
     const pool = poolFor(source,type)
-    assert(pool.length>0)
+    if (!pool.length) continue
     for (const limit of [5,10,20]) {
       const count = Math.min(limit,pool.length)
       const ids = sample(pool,count)
@@ -114,7 +122,7 @@ try {
   assert.equal(removeWrongQuestion(batchRes.entries, batchChoices[0].id).length, 0)
   assert.equal(recordWrongQuestion([], 'non-existent-id', 'A', 7000).length, 0)
 
-  console.log('9 套卷、171 题、原文对照、随机抽题、计分与错题本检查通过')
+  console.log('11 套卷及广西题库、305 题、原文对照、随机抽题、计分与错题本检查通过')
 } finally {
   await server.close()
 }

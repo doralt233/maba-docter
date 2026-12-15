@@ -1,3 +1,4 @@
+import { guangxi } from './guangxi';
 import { CHAPTER_PAPERS } from './chapters';
 import type { ExamPaper } from '../../types/exam';
 import { EXAM_PAPER_01 } from './paper01';
@@ -9,4 +10,5 @@ export const EXAM_PAPERS: ExamPaper[] = [
   EXAM_PAPER_02,
   EXAM_PAPER_03,
   ...CHAPTER_PAPERS,
+  guangxi,
 ];

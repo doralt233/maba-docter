@@ -4,6 +4,8 @@ import type { Article, ReaderSettings, ScriptMode } from '../types/article';
 interface TopBarProps {
   article: Article;
   settings: ReaderSettings;
+  tapSelect: boolean;
+  onToggleSelect: () => void;
   onToggleScript: () => void;
   onTogglePinyin: () => void;
   onOpenSettings: () => void;
@@ -18,6 +20,7 @@ const SCRIPT_LABEL: Record<ScriptMode, string> = {
 export function TopBar({
   article,
   settings,
+  tapSelect, onToggleSelect,
   onToggleScript,
   onTogglePinyin,
   onOpenSettings,
@@ -51,11 +54,11 @@ export function TopBar({
           </span>
         </button>
 
-        <div className="flex items-center gap-1.5 shrink-0 font-sans">
+        <div className="flex items-center gap-1 shrink-0 font-sans">
           <button
             type="button"
             onClick={onToggleScript}
-            className="inline-flex items-center gap-1 px-2.5 h-8 rounded-full text-xs font-medium transition-colors"
+            className="inline-flex items-center gap-1 px-2 h-8 rounded-full text-xs font-medium transition-colors"
             style={{
               backgroundColor: 'var(--bg-surface)',
               color: 'var(--text-primary)',
@@ -70,7 +73,7 @@ export function TopBar({
           <button
             type="button"
             onClick={onTogglePinyin}
-            className="inline-flex items-center gap-1 px-2.5 h-8 rounded-full text-xs font-medium transition-colors"
+            className="inline-flex items-center gap-1 px-2 h-8 rounded-full text-xs font-medium transition-colors"
             style={{
               backgroundColor: settings.showPinyin ? 'var(--accent-celadon-soft)' : 'var(--bg-surface)',
               color: settings.showPinyin ? 'var(--accent-celadon)' : 'var(--text-secondary)',
@@ -82,6 +85,12 @@ export function TopBar({
             <span>注音</span>
           </button>
 
+          <button type="button" aria-pressed={tapSelect} onClick={onToggleSelect}
+            className="rounded-full h-8 px-2 text-xs font-medium"
+            style={{background: tapSelect ? 'var(--accent-cinnabar)' : 'var(--bg-surface)',
+              color: tapSelect ? 'white' : 'var(--text-primary)', border: '1px solid var(--border-subtle)'}}>
+            {tapSelect ? '退出选词' : '选词'}
+          </button>
           <button
             type="button"
             onClick={onOpenSettings}

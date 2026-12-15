@@ -131,7 +131,7 @@ export function SplashScreen({ onFinish }: SplashScreenProps) {
         className="splash-sub absolute bottom-[calc(env(safe-area-inset-bottom,0px)+2.25rem)] text-[11px] font-sans tracking-[0.2em]"
         style={{ color: '#9A9082' }}
       >
-        離線經典六篇 · 簡繁對照 · 劃詞譯注
+        離線經典八篇 · 簡繁對照 · 劃詞譯注
       </div>
     </div>
   );

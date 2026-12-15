@@ -332,7 +332,7 @@ export function WrongBookView({
                   onChange={(e) => setSourceFilter(e.target.value)}
                   className="wrong-select"
                 >
-                  <option value="">全部六篇</option>
+                  <option value="">全部篇目与考点</option>
                   {sources.map((s) => (
                     <option key={s} value={s}>
                       {s}
@@ -494,7 +494,7 @@ export function WrongBookView({
                         >
                           {idx + 1} · {paperCode}
                         </span>
-                        {q.sourceTag && (
+                        {q.sourceTag && (!q.origins || showAnswer) && (
                           <span
                             className="px-2 py-0.5 rounded"
                             style={{
@@ -556,7 +556,10 @@ export function WrongBookView({
                       }`}
                       style={{ color: 'var(--text-primary)' }}
                     >
-                      {q.stem}
+                      {q.origins && <span className="block mb-2 text-xs leading-relaxed" style={{color: 'var(--accent-celadon)'}}>
+              广西 · {q.id.slice(3)} {'★'.repeat(q.origins.length)} · {q.origins.join(' / ')}
+            </span>}
+            {q.stem}
                     </p>
 
                     {/* 单选题重做选项 */}
@@ -860,7 +863,7 @@ export function WrongBookView({
                   onChange={(e) => setPickerSource(e.target.value)}
                   className="wrong-select"
                 >
-                  <option value="">全部六篇</option>
+                  <option value="">全部篇目与考点</option>
                   {sources.map((s) => (
                     <option key={s} value={s}>
                       {s}

@@ -126,6 +126,10 @@ export function searchArticles(
   const normQuery = normalizeForSearch(trimmed, articles);
   if (!normQuery) return [];
 
+  // 兼容无声调、无空格的输入，ü 也可以写成 v。
+  const foldPinyin = (s: string) => s.toLowerCase().replace(/[üǖǘǚǜ]/g,'v')
+    .normalize('NFD').replace(/[\u0300-\u036f\s]/g,'');
+  const pyQuery = foldPinyin(normQuery);
   const groups: ArticleSearchGroup[] = [];
 
   for (const article of articles) {
@@ -178,7 +182,7 @@ export function searchArticles(
             annotationTerm: displayScript === 'tc' ? seg.tc : seg.sc,
             ...snippet,
           });
-        } else if (normPinyin.includes(normQuery)) {
+        } else if (pyQuery && foldPinyin(normPinyin).includes(pyQuery)) {
           hits.push({
             id: `${article.id}:${paragraph.id}:pinyin:${seg.id}`,
             articleId: article.id,

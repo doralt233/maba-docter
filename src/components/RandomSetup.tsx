@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Shuffle } from 'lucide-react';
-import { randomPaper, statsFor, bank, labels, poolFor, sample, sources, type Session } from '../utils/exam';
+import { randomPaper, statsFor, bank, origins, labels, poolFor, sample, sources, type Session } from '../utils/exam';
 
 interface Props {
   session: Session | null;
@@ -11,7 +11,8 @@ export function RandomSetup({session, onOpen}: Props) {
   const [source, setSource] = useState('');
   const [type, setType] = useState('');
   const [limit, setLimit] = useState(10);
-  const pool = poolFor(source, type);
+  const [group, setGroup] = useState('');
+  const pool = poolFor(source, type, group);
   const count = Math.min(limit,pool.length);
   const counts = [...new Set([5,10,20].map(n => Math.min(n,pool.length)))];
   const done = session && statsFor(randomPaper(session.ids)!, session.answers).answered;
@@ -27,14 +28,22 @@ export function RandomSetup({session, onOpen}: Props) {
     {session && <button type="button" className="resume" onClick={() => onOpen(session)}>
       {session.submitted ? '查看上次答案与解析' : '继续上次测试'} · 已答 {done}/{session.ids.length}
     </button>}
+    <select className="w-full" aria-label="抽题来源" value={group}
+      onChange={e => { setGroup(e.target.value); setSource(''); setType(''); }}>
+      <option value="">全部题源</option>
+      <option value="gx">广西中医药大学 · 全部 100 题</option>
+      <option value="frequent">广西高频 · 两星及以上</option>
+      <option value="practice">模拟卷与分篇练习</option>
+      {origins.map(name => <option key={name}>{name}</option>)}
+    </select>
     <div className="grid grid-cols-2 gap-2">
-      <select aria-label="抽题篇目" value={source} onChange={e => setSource(e.target.value)}>
-        <option value="">全部六篇</option>
-        {sources.map(s => <option key={s}>{s}</option>)}
+      <select aria-label="抽题篇目" value={source} onChange={e => {setSource(e.target.value);setType("")}}>
+        <option value="">全部篇目与考点</option>
+        {sources.filter(s => poolFor(s, "", group).length).map(s => <option key={s}>{s}</option>)}
       </select>
       <select aria-label="抽题题型" value={type} onChange={e => setType(e.target.value)}>
         <option value="">混合题型</option>
-        {Object.entries(labels).map(([k,v]) => <option key={k} value={k}>{v}</option>)}
+        {Object.entries(labels).filter(([k]) => poolFor(source,k,group).length).map(([k,v]) => <option key={k} value={k}>{v}</option>)}
       </select>
     </div>
     <div className="flex gap-2 items-center text-sm">

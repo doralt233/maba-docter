@@ -22,7 +22,7 @@ interface SenseRule {
 }
 
 /**
- * 医古文 6 篇高频多义单字的语境精准判别表：
+ * 医古文 8 篇高频多义单字的语境精准判别表：
  * 每字列出所有义项，按语境精确命中唯一“文中义”，其余义项自动分离至“其他义项”列表。
  */
 const MULTI_SENSE_RULES: Record<string, SenseRule[]> = {
@@ -104,6 +104,37 @@ const MULTI_SENSE_RULES: Record<string, SenseRule[]> = {
   觉: [
     { pinyin: 'jué', pos: '动词', meaning: '睡醒', pattern: /公觉/ },
   ],
+  夭: [
+    { pinyin: 'yāo', pos: '动词', meaning: '早亡', pattern: /夭枉/ },
+  ],
+  先: [
+    { pinyin: 'xiān', pos: '动词', meaning: '放在前面', pattern: /以先针/ },
+  ],
+  须: [
+    { pinyin: 'xū', pos: '动词', meaning: '等待', pattern: /须其实|须其虚/ },
+  ],
+  私: [
+    { pinyin: 'sī', pos: '副词', meaning: '暗自', pattern: /私虑/ },
+  ],
+  悉: [
+    { pinyin: 'xī', pos: '副词', meaning: '全部、都', pattern: /悉备/ },
+  ],
+  全: [
+    { pinyin: 'quán', pos: '动词', meaning: '保全', pattern: /全形|全真/ },
+  ],
+  应: [
+    { pinyin: 'yìng', pos: '动词', meaning: '顺应、应合', pattern: /应四时|随应而动/ },
+  ],
+  胜: [
+    { pinyin: 'shèng', pos: '名词', meaning: '占优势的五行之气', pattern: /五胜/ },
+  ],
+  冠: [
+    { pinyin: 'guàn', pos: '动词', meaning: '加在前面', pattern: /冠针服|冠篇首/ },
+  ],
+  张: [
+    { pinyin: 'zhāng', pos: '姓氏', meaning: '姓张，此处为尊称', pattern: /张公/ },
+    { pinyin: 'zhāng', pos: '名词', meaning: '张宿，星宿名', pattern: /奎张/ },
+  ],
   年: [
     { pinyin: 'nián', pos: '名词', meaning: '年龄', pattern: /年且百岁|年老/ },
   ],
@@ -122,6 +153,8 @@ const MULTI_SENSE_RULES: Record<string, SenseRule[]> = {
     { pinyin: 'biǎn', pos: '人名', meaning: '扁鹊，古代名医', pattern: /扁鹊/ },
   ],
   华: [
+    { pinyin: 'huà', pos: '姓氏', meaning: '指华佗', pattern: /华公/ },
+    { pinyin: 'huā', pos: '名词', meaning: '同“花”，花朵', pattern: /华叶递荣/ },
     { pinyin: 'huà', pos: '姓氏', meaning: '华佗的姓', pattern: /华佗/ },
     { pinyin: 'huá', pos: '名词', meaning: '华夏，古代对中原地区的称呼', pattern: /华夷/ },
   ],
@@ -166,6 +199,7 @@ const MULTI_SENSE_RULES: Record<string, SenseRule[]> = {
     { pinyin: 'ér', pos: '连词', meaning: '表顺承，接着', pattern: /书而藏之|市而用之|陷而卒/ },
   ],
   数: [
+    { pinyin: 'shǔ', pos: '动词', meaning: '列举、计数', pattern: /胜数/ },
     { pinyin: 'shù', pos: '名词', meaning: '数目，十数指以十计', pattern: /十数/ },
     { pinyin: 'shuò', pos: '副词', meaning: '屡次、多次', pattern: /数为易汤|数乞期/ },
     { pinyin: 'shù', pos: '数词', meaning: '几、若干', pattern: /数经|数种|数人|数里|数寸|数升|数百|数十|数事/ },
@@ -267,12 +301,14 @@ const MULTI_SENSE_RULES: Record<string, SenseRule[]> = {
     { pinyin: 'jiǎ', pos: '动词', meaning: '宽容、宽限', pattern: /宽假/ },
   ],
   散: [
+    { pinyin: 'sàn', pos: '动词', meaning: '散失', pattern: /散于末学/ },
     { pinyin: 'sǎn', pos: '名词', meaning: '粉末状的药物，散剂', pattern: /麻沸散|散两钱|此散|两钱散|青黏散/ },
   ],
   亡: [
     { pinyin: 'wáng', pos: '动词', meaning: '丧失、损耗', pattern: /亡之于微/ },
   ],
   命: [
+    { pinyin: 'mìng', pos: '动词', meaning: '命名、称作', pattern: /命之曰人/ },
     { pinyin: 'mìng', pos: '名词', meaning: '性命、生命', pattern: /爱命|性命|人命|寿命|身命|养命/ },
     { pinyin: 'mìng', pos: '动词', meaning: '命令', pattern: /帝命我/ },
   ],
@@ -280,6 +316,7 @@ const MULTI_SENSE_RULES: Record<string, SenseRule[]> = {
     { pinyin: 'huǎn', pos: '人名', meaning: '秦国医生缓', pattern: /医缓/ },
   ],
   和: [
+    { pinyin: 'hè', pos: '动词', meaning: '应和、响应', pattern: /和之者若响/ },
     { pinyin: 'huó', pos: '动词', meaning: '混合、调和', pattern: /齐和煮之/ },
     { pinyin: 'hé', pos: '人名', meaning: '秦国医生和', pattern: /医和|和闻之/ },
   ],
@@ -438,11 +475,14 @@ const MULTI_SENSE_RULES: Record<string, SenseRule[]> = {
     { pinyin: 'céng', pos: '副词', meaning: '曾经', pattern: /曾子/ },
   ],
   更: [
+    { pinyin: 'gēng', pos: '动词', meaning: '更替、替代', pattern: /更代/ },
+    { pinyin: 'gēng', pos: '副词', meaning: '交替、轮流', pattern: /更立/ },
     { pinyin: 'gēng', pos: '副词', meaning: '轮流、交替', pattern: /以更熨/ },
     { pinyin: 'gēng', pos: '动词', meaning: '更换、改变', pattern: /变更/ },
     { pinyin: 'gèng', pos: '副词', meaning: '重新、再、更加', pattern: /更适|更呼|更索|去生更远|变更/ },
   ],
   藏: [
+    { pinyin: 'cáng', pos: '动词', meaning: '收藏、保存', pattern: /师氏藏之|旧藏之卷/ },
     { pinyin: 'zàng', pos: '名词', meaning: '通“脏”，五脏', pattern: /藏气|支兰藏/ },
     { pinyin: 'cáng', pos: '动词', meaning: '收藏、珍藏', pattern: /书而藏之/ },
   ],
@@ -459,12 +499,14 @@ const MULTI_SENSE_RULES: Record<string, SenseRule[]> = {
     { pinyin: 'shǎo', pos: '形容词/副词', meaning: '稀少、减少、略微', pattern: /病道少|少觉悟|少庶几|少私寡欲/ },
   ],
   重: [
+    { pinyin: 'chóng', pos: '副词', meaning: '重复、再次', pattern: /重叠|重出|重合经/ },
     { pinyin: 'zhòng', pos: '动词', meaning: '看重、重视', pattern: /重财|自重/ },
     { pinyin: 'chóng', pos: '形容词', meaning: '层层的，形容深', pattern: /重泉/ },
     { pinyin: 'chóng', pos: '副词', meaning: '重复、再次（加重）', pattern: /重泉|重加其疾/ },
     { pinyin: 'zhòng', pos: '形容词/动词', meaning: '沉重、珍贵、看重' },
   ],
   著: [
+    { pinyin: 'zhuó', pos: '动词', meaning: '附着', pattern: /著于骨髓/ },
     { pinyin: 'zhuó', pos: '动词', meaning: '附着、粘连、敷涂', pattern: /燥着|著粉/ },
     { pinyin: 'zhù', pos: '形容词', meaning: '显著、明显、彰显', pattern: /救之于著|独著/ },
   ],
@@ -475,6 +517,7 @@ const MULTI_SENSE_RULES: Record<string, SenseRule[]> = {
     { pinyin: 'xíng', pos: '动词', meaning: '施行、践行、行走、运行' },
   ],
   处: [
+    { pinyin: 'chù', pos: '名词', meaning: '地方、位置', pattern: /补其处/ },
     { pinyin: 'chǔ', pos: '动词', meaning: '开具处方', pattern: /便处汤药|处判针药|处以珍贵/ },
     { pinyin: 'chǔ', pos: '动词', meaning: '处于、处在', pattern: /处头|处险/ },
     { pinyin: 'chù', pos: '名词', meaning: '部位、地方、处所', pattern: /一两处|每处|一处|处所|要急之处/ },
@@ -490,6 +533,7 @@ const MULTI_SENSE_RULES: Record<string, SenseRule[]> = {
     { pinyin: 'cháo', pos: '名词', meaning: '朝廷、上朝', pattern: /入朝/ },
   ],
   载: [
+    { pinyin: 'zǎi', pos: '名词', meaning: '年', pattern: /千载/ },
     { pinyin: 'zǎi', pos: '动词', meaning: '记载、记录', pattern: /记籍所载/ },
     { pinyin: 'zài', pos: '动词', meaning: '用车运载', pattern: /载归家|车载/ },
   ],
@@ -522,6 +566,8 @@ const MULTI_SENSE_RULES: Record<string, SenseRule[]> = {
     { pinyin: 'shēng', pos: '名词', meaning: '生命、生存、养生' },
   ],
   为: [
+    { pinyin: 'wéi', pos: '动词', meaning: '做、处理', pattern: /为之奈何/ },
+    { pinyin: 'wéi', pos: '动词', meaning: '作为、成为', pattern: /天地为之/ },
     { pinyin: 'wéi', pos: '动词', meaning: '医治', pattern: /医缓为之/ },
     { pinyin: 'wéi', pos: '动词', meaning: '做、准备', pattern: /馈人为之/ },
     { pinyin: 'wéi', pos: '动词', meaning: '判作、认为', pattern: /以为年|以为其人|以为不然|以吾言为/ },
@@ -558,6 +604,7 @@ const MULTI_SENSE_RULES: Record<string, SenseRule[]> = {
     { pinyin: 'ěr', pos: '语气词', meaning: '用于句末，相当于“罢了、而已”', needsContext: true },
   ],
   夫: [
+    { pinyin: 'fú', pos: '发语词', meaning: '引起下文议论', pattern: /夫人生于地/ },
     { pinyin: 'fū', pos: '名词', meaning: '人、先生、夫人、士大夫', pattern: /大夫|夫子|夫人|士大夫/ },
     { pinyin: 'fú', pos: '语气词', meaning: '句首发语词，用于引出议论（不译）', needsContext: true },
   ],
@@ -577,6 +624,7 @@ const MULTI_SENSE_RULES: Record<string, SenseRule[]> = {
     { pinyin: 'shěng', pos: '动词', meaning: '减省、节省' },
   ],
   属: [
+    { pinyin: 'zhǔ', pos: '动词', meaning: '连续、接续', pattern: /累属/ },
     { pinyin: 'zhǔ', pos: '动词', meaning: '嘱托、叮嘱、托付', pattern: /帝属我|属使勿逐/ },
     { pinyin: 'shǔ', pos: '名词', meaning: '类、这一类', pattern: /水蛭之属/ },
   ],

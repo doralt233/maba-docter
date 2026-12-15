@@ -81,7 +81,7 @@ export function ExamView({ selectedPaperId, onSelectPaper }: ExamViewProps) {
   wrongBookRef.current = wrongBook;
   const [storageError, setStorageError] = useState(false);
   const [autoAddedNotice, setAutoAddedNotice] = useState<string | null>(null);
-  const recordedFixedMistakesRef = useRef<Map<string, string>>(new Map());
+  const pendingChoices = useRef(new Set<string>());
   const isWrongBook = selectedPaperId === WRONG_BOOK_ID;
   const isRandom = selectedPaperId === RANDOM_ID;
   const ids = session?.ids;
@@ -105,7 +105,7 @@ export function ExamView({ selectedPaperId, onSelectPaper }: ExamViewProps) {
 
   const updateSession = (next: Session) => {
     setSession(next);
-    setStorageError(!saveSession(next));
+    if (!saveSession(next)) setStorageError(true);
   };
   const warning = storageError && <p role="alert">本机保存失败，请在离开前核对答案。</p>;
 
@@ -120,11 +120,9 @@ export function ExamView({ selectedPaperId, onSelectPaper }: ExamViewProps) {
     for (const q of questions) {
       if (!q.options) continue;
       if (onlyQuestionIds && !onlyQuestionIds.has(q.id)) continue;
+      if (!pendingChoices.current.delete(q.id)) continue;
       const picked = answers[q.id];
       if (!picked || picked === q.answer) continue;
-      const key = `${paper.id}:${q.id}`;
-      if (recordedFixedMistakesRef.current.get(key) === picked) continue;
-      recordedFixedMistakesRef.current.set(key, picked);
       toRecord.push({ id: q.id, picked });
     }
     if (!toRecord.length) return;
@@ -138,12 +136,9 @@ export function ExamView({ selectedPaperId, onSelectPaper }: ExamViewProps) {
     });
   };
 
-  const latestFixedSyncRef = useRef<() => void>(() => {});
-  latestFixedSyncRef.current = () => {
-    if (activePaper && !isRandom && !isWrongBook) {
-      syncFixedPaperWrongChoices(activePaper, allAnswers[activePaper.id] ?? {});
-    }
-  };
+  // 返回键或切换页面时也要结算刚作答的题，不能拿新页面的试卷替代旧卷。
+  const latestAnswers = useRef(allAnswers);
+  latestAnswers.current = allAnswers;
 
   const listScrollCtl = useAndroidSafeScroll(listScrollRef, [selectedPaperId, wrongBook.length]);
   const paperScrollCtl = useAndroidSafeScroll(paperScrollRef, [
@@ -165,21 +160,16 @@ export function ExamView({ selectedPaperId, onSelectPaper }: ExamViewProps) {
     setAutoAddedNotice(null);
     paperScrollRef.current?.scrollTo({ top: 0 });
     return () => {
-      latestFixedSyncRef.current();
+      if (activePaper && !isRandom) syncFixedPaperWrongChoices(activePaper, latestAnswers.current[activePaper.id] ?? {});
     };
   }, [selectedPaperId]);
 
   const handleBackToList = () => {
-    latestFixedSyncRef.current();
     onSelectPaper(null);
   };
 
   const handleRemoveFromWrongBook = (questionId: string) => {
-    for (const key of Array.from(recordedFixedMistakesRef.current.keys())) {
-      if (key.endsWith(`:${questionId}`)) {
-        recordedFixedMistakesRef.current.delete(key);
-      }
-    }
+    pendingChoices.current.delete(questionId);
     updateWrongBook((prev) => removeWrongQuestion(prev, questionId));
   };
 
@@ -196,14 +186,12 @@ export function ExamView({ selectedPaperId, onSelectPaper }: ExamViewProps) {
       if (session && !submitted) updateSession({...session, answers: {...session.answers, [questionId]: value}});
       return;
     }
+    pendingChoices.current.add(questionId);
     const nextPaperAnswers = {
       ...(allAnswers[paperId] ?? {}),
       [questionId]: value,
     };
-    setAllAnswers((prev) => ({
-      ...prev,
-      [paperId]: nextPaperAnswers,
-    }));
+    setAllAnswers(prev => ({ ...prev, [paperId]: nextPaperAnswers }));
     // 若该题答案已展开，选错后立即自动收录
     if (activePaper && (revealAll || Boolean(revealedIds[questionId]))) {
       syncFixedPaperWrongChoices(activePaper, nextPaperAnswers, new Set([questionId]));
@@ -229,11 +217,7 @@ export function ExamView({ selectedPaperId, onSelectPaper }: ExamViewProps) {
       paperScrollRef.current?.scrollTo({top: 0});
       return;
     }
-    for (const key of Array.from(recordedFixedMistakesRef.current.keys())) {
-      if (key.startsWith(`${paperId}:`)) {
-        recordedFixedMistakesRef.current.delete(key);
-      }
-    }
+    pendingChoices.current.clear();
     setAllAnswers((prev) => {
       const next = { ...prev };
       delete next[paperId];
@@ -256,7 +240,7 @@ export function ExamView({ selectedPaperId, onSelectPaper }: ExamViewProps) {
           updateWrongBook((prev) => recordWrongQuestion(prev, questionId, wrongAnswer))
         }
         onClearAll={() => {
-          recordedFixedMistakesRef.current.clear();
+          pendingChoices.current.clear();
           updateWrongBook(() => []);
         }}
       />
@@ -330,15 +314,15 @@ export function ExamView({ selectedPaperId, onSelectPaper }: ExamViewProps) {
           </button>
 
           <RandomSetup session={session} onOpen={next => { updateSession(next); onSelectPaper(RANDOM_ID); }} />
-          <h2 className="font-serif font-bold mb-2">综合模拟与分篇练习</h2>
+          <h2 className="font-serif font-bold mb-2">广西考频、综合模拟与分篇练习</h2>
           <details className="mb-4 text-xs leading-relaxed" style={{color:'var(--text-secondary)'}}>
             <summary>题目来源与评分说明</summary>
-            <p className="mt-2">D 至 I 卷参考广西中医药大学医古文教研室公开课件编写。前三篇另参考江苏自考网《医古文（一）》模拟试题一至三。均为学习练习，未标作学校历年真题。</p>
+            <p className="mt-2">广西考频题来自用户提供的课堂整理材料，保留所见卷别和星级。秦医专项是课堂题库，部分答案经校订。每题练习计 1 分，不代表原卷分值。A 至 K 卷为模拟练习。D 至 I 卷参考广西中医药大学医古文教研室公开课件编写。前三篇另参考江苏自考网《医古文（一）》模拟试题一至三。J、K 卷按本应用所收两篇原文编写。</p>
             <p>引文以本应用正文为准。主观题允许合理异译和不同断句，请对照解析自评。</p>
           </details>
 
           <div className="space-y-3.5">
-            {EXAM_PAPERS.map((paper) => {
+            {[...EXAM_PAPERS].sort((a,b) => Number(b.id === 'gx-bank') - Number(a.id === 'gx-bank')).map((paper) => {
               const paperAnswers = allAnswers[paper.id] ?? {};
               const stats = statsFor(paper, paperAnswers);
               const qCount = paper.sections.reduce((n, sec) => n + sec.questions.length, 0);
@@ -529,7 +513,7 @@ export function ExamView({ selectedPaperId, onSelectPaper }: ExamViewProps) {
             >
               第 {num} 题
             </span>
-            {q.sourceTag && (
+            {q.sourceTag && (!q.origins || showAnswer) && (
               <span
                 className="px-2 py-0.5 rounded"
                 style={{
@@ -552,7 +536,10 @@ export function ExamView({ selectedPaperId, onSelectPaper }: ExamViewProps) {
           }`}
           style={{ color: 'var(--text-primary)' }}
         >
-          {q.stem}
+          {q.origins && <span className="block mb-2 text-xs leading-relaxed" style={{color: 'var(--accent-celadon)'}}>
+              广西 · {q.id.slice(3)} {'★'.repeat(q.origins.length)} · {q.origins.join(' / ')}
+            </span>}
+            {q.stem}
         </p>
 
         {/* 选择题选项 */}
@@ -806,7 +793,7 @@ export function ExamView({ selectedPaperId, onSelectPaper }: ExamViewProps) {
           >
             <h1 className="font-serif font-bold text-lg leading-snug">{activePaper.title}</h1>
             <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>
-              {isRandom ? activePaper.coverage.join('、') : activePaper.subtitle + ' · 建议用时 ' + activePaper.durationMinutes + ' 分钟'} · 满分 {activePaper.totalScore} 分
+              {isRandom ? (submitted ? activePaper.coverage.join('、') : '随机测试') : activePaper.subtitle + ' · 建议用时 ' + activePaper.durationMinutes + ' 分钟'} · 满分 {activePaper.totalScore} 分
             </p>
             {warning}
             {autoAddedNotice && (
@@ -844,9 +831,13 @@ export function ExamView({ selectedPaperId, onSelectPaper }: ExamViewProps) {
             </div>
           </div>
 
+          {activePaper.id === 'gx-bank' && <div className="flex flex-wrap gap-2">
+            {activePaper.sections.map(s => <button key={s.id} className="text-sm border rounded-xl px-3 py-2"
+              onClick={() => document.getElementById(s.id)?.scrollIntoView({block:'start'})}>{s.title}</button>)}
+          </div>}
           {/* 题型分区 */}
           {activePaper.sections.map((section) => (
-            <section key={section.id} className="space-y-3">
+            <section id={section.id} key={section.id} className="space-y-3">
               <div className="px-1">
                 <h2 className="font-serif font-bold text-base" style={{ color: 'var(--accent-cinnabar)' }}>
                   {section.title}

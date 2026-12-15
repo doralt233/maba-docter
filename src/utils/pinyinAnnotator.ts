@@ -96,7 +96,7 @@ export function buildParagraphPinyinMap(
         }
       }
 
-      // 3. 全量离线单字字典兜底（覆盖全部 6974 字）
+      // 3. 全量离线单字字典兜底（覆盖全部正文汉字）
       if (!pinyin) {
         const entry = CLASSICAL_CHAR_DICT[chSc];
         if (entry?.pinyin) {

@@ -2,10 +2,10 @@ export type ExamSectionType =
   | 'single_choice'
   | 'term_explain'
   | 'punctuation'
-  | 'translation';
+  | 'translation' | 'fill_blank' | 'characters' | 'reading';
 
 export interface ExamOption {
-  key: 'A' | 'B' | 'C' | 'D';
+  key: 'A' | 'B' | 'C' | 'D' | 'E';
   text: string;
 }
 
@@ -13,6 +13,7 @@ export interface ExamQuestion {
   id: string;
   stem: string;
   sourceTag?: string;
+  origins?: string[];
   score: number;
   options?: ExamOption[];
   answer: string;

@@ -13,6 +13,8 @@ import { readReaderSelection, type RawSelectionContext } from '../utils/translat
 import { useAndroidSafeScroll } from '../hooks/useAndroidSafeScroll';
 
 interface ArticleReaderProps {
+  tapSelect: boolean;
+  onExitSelect: () => void;
   article: Article;
   articles: Article[];
   settings: ReaderSettings;
@@ -40,6 +42,7 @@ const LINE_HEIGHT_MAP: Record<ReaderSettings['lineHeight'], number> = {
 };
 
 export function ArticleReader({
+  tapSelect, onExitSelect,
   article,
   articles,
   settings,
@@ -57,7 +60,7 @@ export function ArticleReader({
   const [pulseParaId, setPulseParaId] = useState<string | null>(null);
   const [pulseSegId, setPulseSegId] = useState<string | null>(null);
   const [showIntro, setShowIntro] = useState(true);
-  const [pendingSelection, setPendingSelection] = useState<RawSelectionContext | null>(null);
+  const [nativeSelection, setNativeSelection] = useState<RawSelectionContext | null>(null);
   const scrollCtl = useAndroidSafeScroll(containerRef, [
     article.id,
     settings.scriptMode,
@@ -92,30 +95,63 @@ export function ArticleReader({
     if (!el) return;
     if (jumpTarget && jumpTarget.articleId === article.id) return;
     el.scrollTop = initialScrollTop || 0;
-    setPendingSelection(null);
+    setNativeSelection(null);
   }, [article.id]);
 
-  // 监听用户在正文区的长按/划词选区变化（支持简体、繁体、对照与注音开启态）
-  useEffect(() => {
-    let timer: number | null = null;
-    const syncSelection = () => {
-      if (timer) window.clearTimeout(timer);
-      timer = window.setTimeout(() => {
-        const ctx = readReaderSelection(articleBodyRef.current);
-        setPendingSelection(ctx);
-      }, 110);
-    };
+  // 点选使用独立的正文坐标，系统撤销选区、滚动或打开菜单都不会丢失起点。
+  const touchedLetter = useRef<string | undefined>(undefined);
+  const [points, setPoints] = useState<number[]>([]);
+  const letters = useMemo(() => tapSelect ? article.paragraphs.flatMap(p =>
+    Array.from(p.segments.map(seg => seg[activeScript]).join('')).filter(ch => /\p{Script=Han}/u.test(ch))
+      .map((ch, offset) => ({ch, offset, id: p.id}))) : [], [tapSelect, article, activeScript]);
+  const first = Math.min(...points);
+  const last = Math.max(...points);
+  const start = letters[first];
+  const end = letters[last];
+  const pendingSelection: RawSelectionContext | null = !tapSelect ? nativeSelection : start && end ? {
+    startParaId: start.id, endParaId: end.id,
+    startCleanOffset: start.offset, endCleanOffset: end.offset + 1,
+    selectedText: letters.slice(first, last + 1).map(item => item.ch).join(''),
+  } : null;
 
+  // 拖动选区时每帧只读一次，切换文章或排版后丢弃旧选区。
+  useEffect(() => {
+    let frame = 0;
+    let clearTimer = 0;
+    setNativeSelection(null);
+    setPoints([]);
+    const sel = window.getSelection();
+    if (articleBodyRef.current?.contains(sel?.anchorNode ?? null)) sel?.removeAllRanges();
+    if (tapSelect) return;
+    const syncSelection = () => {
+      if (frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        const next = readReaderSelection(articleBodyRef.current);
+        window.clearTimeout(clearTimer);
+        // WebView 移动手柄时可能先报告空选区，稍等后再撤下译注按钮。
+        if (!next) {
+          clearTimer = window.setTimeout(() => setNativeSelection(null), 300);
+          return;
+        }
+        setNativeSelection(prev =>
+          prev?.startParaId === next?.startParaId && prev?.endParaId === next?.endParaId &&
+          prev?.startCleanOffset === next?.startCleanOffset && prev?.endCleanOffset === next?.endCleanOffset &&
+          prev?.selectedText === next?.selectedText ? prev : next);
+      });
+    };
     document.addEventListener('selectionchange', syncSelection);
     return () => {
-      if (timer) window.clearTimeout(timer);
+      window.clearTimeout(clearTimer);
+      cancelAnimationFrame(frame);
       document.removeEventListener('selectionchange', syncSelection);
     };
-  }, [article.id, settings.scriptMode]);
+  }, [article.id, settings.scriptMode, settings.showPinyin, tapSelect]);
 
   const clearBrowserSelection = () => {
+    setPoints([]);
     window.getSelection()?.removeAllRanges();
-    setPendingSelection(null);
+    setNativeSelection(null);
   };
 
   // 处理来自搜索或生词本的原句跳转与 2.5 秒脉冲高亮
@@ -149,76 +185,80 @@ export function ArticleReader({
     onScrollSave(article.id, el.scrollTop);
   };
 
-  const renderAnnotatedText = (paragraphId: string, seg: TextSegment, fallbackText: string) => {
-    if (!settings.showPinyin || !articlePinyinMap) {
-      return fallbackText;
-    }
-    const chars = articlePinyinMap.get(paragraphId)?.get(seg.id);
-    if (!chars) return fallbackText;
-    return chars.map((item, idx) =>
-      item.pinyin ? (
-        <ruby key={idx} className="ygw-ruby">
-          {item.char}
-          <rt>{item.pinyin}</rt>
-        </ruby>
-      ) : (
-        <span key={idx}>{item.char}</span>
-      )
-    );
-  };
+  // 选词浮条变化时复用正文，避免反复生成几千个注音节点。
+  const paragraphs = useMemo(() => {
+    let cursor = 0;
+    const renderAnnotatedText = (paragraphId: string, seg: TextSegment, text: string) => {
+      const chars = articlePinyinMap?.get(paragraphId)?.get(seg.id);
+      if (!tapSelect && !chars) return text;
+      return Array.from(text).map((ch, idx) => {
+        const py = chars?.[idx]?.pinyin;
+        const index = tapSelect && /\p{Script=Han}/u.test(ch) ? cursor++ : undefined;
+        const marked = index !== undefined && index >= first && index <= last;
+        const cls = marked ? 'tap-selected' : '';
+        return py ? (
+          <ruby key={idx} data-letter={index} className={'ygw-ruby ' + cls}>
+            {ch}<rt data-pinyin={py} aria-label={py} />
+          </ruby>
+        ) : <span key={idx} data-letter={index} className={cls}>{ch}</span>;
+      });
+    };
 
-  const renderSegments = (paragraph: Paragraph, script: 'sc' | 'tc') => {
-    return paragraph.segments.map((seg) => {
-      const text = script === 'tc' ? seg.tc : seg.sc;
-      const isTerm = Boolean(seg.annotation);
-      const isPulsedSeg = pulseParaId === paragraph.id && pulseSegId === seg.id;
-      const key = `${article.id}:${paragraph.id}:${seg.id}`;
-      const isSaved = savedKeys.has(key);
-      const content = renderAnnotatedText(paragraph.id, seg, text);
+    const renderSegments = (paragraph: Paragraph, script: 'sc' | 'tc') => {
+      return paragraph.segments.map((seg) => {
+        const text = script === 'tc' ? seg.tc : seg.sc;
+        const isTerm = Boolean(seg.annotation);
+        const isPulsedSeg = pulseParaId === paragraph.id && pulseSegId === seg.id;
+        const key = `${article.id}:${paragraph.id}:${seg.id}`;
+        const isSaved = savedKeys.has(key);
+        const content = renderAnnotatedText(paragraph.id, seg, text);
 
-      if (!isTerm) {
+        if (!isTerm) {
+          return (
+            <span key={`${seg.id}-${script}`} className={isPulsedSeg ? 'jump-highlight-pulse px-0.5' : undefined}>
+              {content}
+            </span>
+          );
+        }
+
         return (
-          <span key={`${seg.id}-${script}`} className={isPulsedSeg ? 'jump-highlight-pulse px-0.5' : undefined}>
+          <span
+            key={`${seg.id}-${script}`}
+            onClick={tapSelect ? undefined : (e) => {
+              const activeSel = window.getSelection();
+              if (activeSel && !activeSel.isCollapsed && activeSel.toString().trim().length > 0) {
+                return;
+              }
+              e.stopPropagation();
+              onSelectSegment(paragraph, seg);
+            }}
+            className={[
+              'term-btn',
+              settings.showHighlights ? 'term-btn-marked' : '',
+              isPulsedSeg ? 'jump-highlight-pulse' : '',
+            ].join(' ')}
+            style={
+              isSaved && settings.showHighlights
+                ? { borderBottomColor: 'var(--accent-celadon)', borderBottomStyle: 'solid' }
+                : undefined
+            }
+          >
+            {/* 让文字本身可以作为拖选起点，键盘焦点交给无正文的查注按钮。 */}
+            {!tapSelect && <button type="button" className="sr-only pointer-events-none" aria-label={`查注：${text}`} />}
             {content}
           </span>
         );
-      }
+      });
+    };
 
-      return (
-        <span
-          key={`${seg.id}-${script}`}
-          role="button"
-          tabIndex={0}
-          onClick={(e) => {
-            const activeSel = window.getSelection();
-            if (activeSel && !activeSel.isCollapsed && activeSel.toString().trim().length > 0) {
-              return;
-            }
-            e.stopPropagation();
-            onSelectSegment(paragraph, seg);
-          }}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-              e.preventDefault();
-              onSelectSegment(paragraph, seg);
-            }
-          }}
-          className={[
-            'term-btn',
-            settings.showHighlights ? 'term-btn-marked' : '',
-            isPulsedSeg ? 'jump-highlight-pulse' : '',
-          ].join(' ')}
-          style={
-            isSaved && settings.showHighlights
-              ? { borderBottomColor: 'var(--accent-celadon)', borderBottomStyle: 'solid' }
-              : undefined
-          }
-        >
-          {content}
-        </span>
-      );
-    });
-  };
+    return article.paragraphs.map(para => (
+      <p key={para.id} id={`para-${para.id}`} data-para-block="true" data-para-id={para.id}
+        className={`indent-[2em] px-1 py-0.5 transition-colors ${pulseParaId === para.id ? 'jump-highlight-pulse' : ''}`}>
+        {renderSegments(para, activeScript)}
+      </p>
+    ));
+  }, [article, activeScript, articlePinyinMap, settings.showHighlights, settings.showPinyin,
+      pulseParaId, pulseSegId, savedKeys, onSelectSegment, tapSelect, first, last]);
 
   const fontSize = FONT_SIZE_MAP[settings.fontSize];
   const baseLineHeight = LINE_HEIGHT_MAP[settings.lineHeight];
@@ -242,7 +282,7 @@ export function ArticleReader({
       ref={containerRef}
       onScroll={handleScroll}
       className="flex-1 min-h-0 h-full overflow-y-auto px-4 pt-[calc(env(safe-area-inset-top,0px)+3.5rem)] pb-[calc(env(safe-area-inset-bottom,0px)+6rem)]"
-      style={{ WebkitOverflowScrolling: 'touch', overscrollBehaviorY: 'contain' }}
+      style={{ paddingBottom: tapSelect ? '11rem' : undefined, WebkitOverflowScrolling: 'touch', overscrollBehaviorY: 'contain' }}
     >
       <article className="max-w-2xl mx-auto">
         {/* 卷首标题与题解 */}
@@ -255,7 +295,7 @@ export function ArticleReader({
               className="px-2 py-0.5 rounded font-medium"
               style={{ backgroundColor: 'var(--accent-cinnabar-soft)' }}
             >
-              卷{['一', '二', '三', '四', '五', '六'][currentIdx] ?? currentIdx + 1}
+              卷{['一', '二', '三', '四', '五', '六', '七', '八'][currentIdx] ?? currentIdx + 1}
             </span>
             <span style={{ color: 'var(--text-secondary)' }}>{article.source}</span>
           </div>
@@ -300,7 +340,7 @@ export function ArticleReader({
               <>
                 <p className="mt-1.5">{article.intro}</p>
                 <p className="mt-2 pt-2 text-[11px]" style={{ borderTop: '1px dashed var(--border-subtle)', color: 'var(--text-muted)' }}>
-                  提示：轻点虚线字词查考点详注 · 长按划选单个字查字义，划选任意句查白话译文
+                  提示：轻点虚线字词查考点详注 · 长按拖选查译，或点顶栏“选词”后依次点首尾两字
                 </p>
               </>
             )}
@@ -310,28 +350,27 @@ export function ArticleReader({
         {/* 正文段落区 */}
         <div
           ref={articleBodyRef}
-          className="space-y-5"
+          className={tapSelect ? 'space-y-5 tap-select' : 'space-y-5'}
+          onTouchStart={tapSelect ? e => {
+            // Chromium 会把点击吸附到附近可交互的重点词。使用手指落点，但等 click 确认没有滚动。
+            const touch = e.touches[0];
+            const hit = document.elementFromPoint(touch.clientX, touch.clientY);
+            touchedLetter.current = hit?.closest<HTMLElement>('[data-letter]')?.dataset.letter;
+          } : undefined}
+          onTouchCancel={() => { touchedLetter.current = undefined; }}
+          onPointerDown={() => { touchedLetter.current = undefined; }}
+          onClick={tapSelect ? e => {
+            const index = touchedLetter.current ?? (e.target as Element).closest<HTMLElement>('[data-letter]')?.dataset.letter;
+            touchedLetter.current = undefined;
+            if (index !== undefined) setPoints(prev => prev.length === 1 ? [...prev, Number(index)] : [Number(index)]);
+          } : undefined}
           style={{
             fontSize,
             lineHeight,
             letterSpacing: '0.03em',
           }}
         >
-          {article.paragraphs.map((para) => {
-            const isParaPulsed = pulseParaId === para.id;
-
-            return (
-              <p
-                key={para.id}
-                id={`para-${para.id}`}
-                data-para-block="true"
-                data-para-id={para.id}
-                className={`indent-[2em] px-1 py-0.5 transition-colors ${isParaPulsed ? 'jump-highlight-pulse' : ''}`}
-              >
-                {renderSegments(para, activeScript)}
-              </p>
-            );
-          })}
+          {paragraphs}
         </div>
 
         {/* 篇末翻篇导航 */}
@@ -386,6 +425,12 @@ export function ArticleReader({
       </article>
 
       {/* 划词选中后浮现的底部“查看译文”单手操作胶囊 */}
+      {tapSelect && (
+        <div className="tap-guide" role="status">
+          {points.length === 0 ? '点第一个字，可滑动翻页' : points.length === 1 ? '再点末字，或直接查单字' : '已选 ' + (last-first+1) + ' 字 · 点其他字重选'}
+          <button onClick={onExitSelect}>退出</button>
+        </div>
+      )}
       {pendingSelection && (
         <div
           className="selection-float-bar fixed left-1/2 bottom-[calc(env(safe-area-inset-bottom,0px)+4.5rem)] z-40 flex items-center gap-1 rounded-full p-1 shadow-xl font-sans"
@@ -398,7 +443,7 @@ export function ArticleReader({
         >
           <button
             type="button"
-            onMouseDown={(e) => e.preventDefault()}
+            onPointerDown={(e) => e.preventDefault()}
             onClick={() => {
               const snapshot = pendingSelection;
               clearBrowserSelection();
@@ -421,7 +466,7 @@ export function ArticleReader({
 
           <button
             type="button"
-            onMouseDown={(e) => e.preventDefault()}
+            onPointerDown={(e) => e.preventDefault()}
             onClick={clearBrowserSelection}
             className="inline-flex items-center justify-center w-8 h-8 rounded-full opacity-75 hover:opacity-100"
             aria-label="取消选中"
@@ -432,7 +477,7 @@ export function ArticleReader({
       )}
 
       {/* 备用快速上下翻页微控钮（保障任何国产定制 ROM 均可稳定访问底部） */}
-      {scrollCtl.isOverflowing && !pendingSelection && (
+      {scrollCtl.isOverflowing && !pendingSelection && !tapSelect && (
         <div
           className="fixed right-3 bottom-[calc(env(safe-area-inset-bottom,0px)+4.4rem)] z-20 flex flex-col gap-1.5"
           onClick={(e) => e.stopPropagation()}

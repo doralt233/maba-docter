@@ -212,7 +212,7 @@ export function OnboardingGuide({ open, onFinish }: OnboardingGuideProps) {
             </div>
           </div>
           <p className="text-xs leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
-            内置 6 篇完整《医古文》经典原文、分篇练习、期末模拟卷与随机测试（含答案解析）与离线检索引擎：搜简体能找繁体、搜繁体也能找简体与注释。
+            内置 8 篇完整《医古文》经典原文、分篇练习、期末模拟卷与随机测试（含答案解析）与离线检索引擎：搜简体能找繁体、搜繁体也能找简体与注释。
           </p>
         </div>
       ),

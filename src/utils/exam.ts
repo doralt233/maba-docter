@@ -6,7 +6,7 @@ export const WRONG_BOOK_ID = 'wrong-book';
 
 export const labels: Record<ExamSectionType,string> = {
   single_choice: '单项选择', term_explain: '词语解释',
-  punctuation: '断句标点', translation: '今译与理解',
+  punctuation: '断句标点', translation: '今译与理解', fill_blank: '填空题', characters: '汉字与注音', reading: '阅读理解',
 };
 
 export interface BankItem {
@@ -21,8 +21,11 @@ export const bank: BankItem[] = EXAM_PAPERS.flatMap(p => p.sections.flatMap(s =>
   s.questions.map(q => ({ q, type: s.type, paperId: p.id, paperCode: p.code, paperTitle: p.title }))));
 export const bankById = new Map<string, BankItem>(bank.map(item => [item.q.id, item]));
 export const sources = [...new Set(bank.map(x => x.q.sourceTag!))];
-export const poolFor = (source: string, type: string) =>
-  bank.filter(x => (!source || x.q.sourceTag === source) && (!type || x.type === type));
+export const origins = [...new Set(bank.flatMap(x => x.q.origins ?? []))].sort().reverse();
+export const poolFor = (source: string, type: string, group = '') =>
+  bank.filter(x => (!group || (group === 'practice' ? !x.q.origins :
+    group === 'gx' ? !!x.q.origins : group === 'frequent' ? (x.q.origins?.length ?? 0) >= 2 :
+    x.q.origins?.includes(group))) && (!source || x.q.sourceTag === source) && (!type || x.type === type));
 
 export function sample(pool: typeof bank, count: number, rng = Math.random) {
   const items = pool.slice();
@@ -36,13 +39,15 @@ export function sample(pool: typeof bank, count: number, rng = Math.random) {
 
 export function randomPaper(ids: string[]): ExamPaper | null {
   if (!ids.length || new Set(ids).size !== ids.length) return null;
-  const items = ids.flatMap(id => bank.filter(x => x.q.id === id));
+  const items = ids.flatMap(id => bankById.get(id) ?? []);
   if (items.length !== ids.length) return null;
   const sections = (Object.keys(labels) as ExamSectionType[]).map(type => ({
     id: type, type, title: labels[type],
     description: {
       single_choice: '每题只有一个正确选项。', term_explain: '解释【】内的字词。',
-      punctuation: '请在原文中添加标点。', translation: '按题意回答，未特别说明时请译为现代汉语。',
+      punctuation: '请在原文中添加标点。',
+      fill_blank: '按顺序填写各空。', characters: '按题干顺序写出答案。', reading: '阅读原文，按要求作答。',
+      translation: '按题意回答，未特别说明时请译为现代汉语。',
     }[type],
     questions: items.filter(x => x.type === type).map(x => x.q),
   })).filter(s => s.questions.length);
