@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { BookOpenText, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Info, X } from 'lucide-react';
 import type {
   Article,
@@ -8,6 +8,7 @@ import type {
   TextSegment,
 } from '../types/article';
 import { countArticleAnnotations, countArticleChars } from '../utils/segmentBuilder';
+import { buildParagraphPinyinMap } from '../utils/pinyinAnnotator';
 import { readReaderSelection, type RawSelectionContext } from '../utils/translationMatcher';
 import { useAndroidSafeScroll } from '../hooks/useAndroidSafeScroll';
 
@@ -22,7 +23,6 @@ interface ArticleReaderProps {
   onRequestTranslate: (selection: RawSelectionContext) => void;
   onSelectArticle: (articleId: string) => void;
   onScrollSave: (articleId: string, scrollTop: number) => void;
-  onChromeToggle: (collapsed: boolean) => void;
   onJumpConsumed: () => void;
 }
 
@@ -50,12 +50,10 @@ export function ArticleReader({
   onRequestTranslate,
   onSelectArticle,
   onScrollSave,
-  onChromeToggle,
   onJumpConsumed,
 }: ArticleReaderProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const articleBodyRef = useRef<HTMLDivElement | null>(null);
-  const lastScrollYRef = useRef(0);
   const [pulseParaId, setPulseParaId] = useState<string | null>(null);
   const [pulseSegId, setPulseSegId] = useState<string | null>(null);
   const [showIntro, setShowIntro] = useState(true);
@@ -63,10 +61,23 @@ export function ArticleReader({
   const scrollCtl = useAndroidSafeScroll(containerRef, [
     article.id,
     settings.scriptMode,
+    settings.showPinyin,
     settings.fontSize,
     settings.lineHeight,
     showIntro,
   ]);
+
+  const activeScript = settings.scriptMode === 'tc' ? 'tc' : 'sc';
+
+  // 开启注音时，预计算整篇文章每段每字的带声调拼音
+  const articlePinyinMap = useMemo(() => {
+    if (!settings.showPinyin) return null;
+    const map = new Map<string, Map<string, ReturnType<typeof buildParagraphPinyinMap> extends Map<string, infer V> ? V : never>>();
+    for (const para of article.paragraphs) {
+      map.set(para.id, buildParagraphPinyinMap(para, activeScript));
+    }
+    return map;
+  }, [article, activeScript, settings.showPinyin]);
 
   const currentIdx = articles.findIndex((a) => a.id === article.id);
   const prevArticle = currentIdx > 0 ? articles[currentIdx - 1] : null;
@@ -81,9 +92,7 @@ export function ArticleReader({
     if (!el) return;
     if (jumpTarget && jumpTarget.articleId === article.id) return;
     el.scrollTop = initialScrollTop || 0;
-    lastScrollYRef.current = el.scrollTop;
     setPendingSelection(null);
-    onChromeToggle(false);
   }, [article.id]);
 
   // 监听用户在正文区的长按/划词选区变化（支持简体、繁体、对照与注音开启态）
@@ -120,7 +129,6 @@ export function ArticleReader({
       }
       setPulseParaId(jumpTarget.paragraphId);
       setPulseSegId(jumpTarget.segmentId ?? null);
-      onChromeToggle(false);
       onJumpConsumed();
     }, 80);
 
@@ -138,45 +146,43 @@ export function ArticleReader({
   const handleScroll = () => {
     const el = containerRef.current;
     if (!el) return;
-    const currentY = el.scrollTop;
-    onScrollSave(article.id, currentY);
-
-    const delta = currentY - lastScrollYRef.current;
-    if (currentY < 48) {
-      onChromeToggle(false);
-    } else if (delta > 14) {
-      onChromeToggle(true);
-    } else if (delta < -14) {
-      onChromeToggle(false);
-    }
-    lastScrollYRef.current = currentY;
+    onScrollSave(article.id, el.scrollTop);
   };
 
-  const renderSegments = (paragraph: Paragraph, script: 'sc' | 'tc', isSubRow = false) => {
+  const renderAnnotatedText = (paragraphId: string, seg: TextSegment, fallbackText: string) => {
+    if (!settings.showPinyin || !articlePinyinMap) {
+      return fallbackText;
+    }
+    const chars = articlePinyinMap.get(paragraphId)?.get(seg.id);
+    if (!chars) return fallbackText;
+    return chars.map((item, idx) =>
+      item.pinyin ? (
+        <ruby key={idx} className="ygw-ruby">
+          {item.char}
+          <rt>{item.pinyin}</rt>
+        </ruby>
+      ) : (
+        <span key={idx}>{item.char}</span>
+      )
+    );
+  };
+
+  const renderSegments = (paragraph: Paragraph, script: 'sc' | 'tc') => {
     return paragraph.segments.map((seg) => {
       const text = script === 'tc' ? seg.tc : seg.sc;
       const isTerm = Boolean(seg.annotation);
       const isPulsedSeg = pulseParaId === paragraph.id && pulseSegId === seg.id;
       const key = `${article.id}:${paragraph.id}:${seg.id}`;
       const isSaved = savedKeys.has(key);
+      const content = renderAnnotatedText(paragraph.id, seg, text);
 
       if (!isTerm) {
         return (
           <span key={`${seg.id}-${script}`} className={isPulsedSeg ? 'jump-highlight-pulse px-0.5' : undefined}>
-            {text}
+            {content}
           </span>
         );
       }
-
-      const content =
-        settings.showPinyin && !isSubRow ? (
-          <ruby className="ygw-ruby">
-            {text}
-            <rt>{seg.annotation!.pinyin}</rt>
-          </ruby>
-        ) : (
-          text
-        );
 
       return (
         <span
@@ -215,9 +221,9 @@ export function ArticleReader({
   };
 
   const fontSize = FONT_SIZE_MAP[settings.fontSize];
-  const lineHeight = LINE_HEIGHT_MAP[settings.lineHeight];
+  const baseLineHeight = LINE_HEIGHT_MAP[settings.lineHeight];
+  const lineHeight = settings.showPinyin ? Math.max(baseLineHeight + 0.35, 2.3) : baseLineHeight;
   const titleMain = settings.scriptMode === 'tc' ? article.titleTc : article.titleSc;
-  const titleSub = settings.scriptMode === 'parallel' && article.titleSc !== article.titleTc ? article.titleTc : null;
 
   const cleanPendingChars = pendingSelection
     ? Array.from(
@@ -235,7 +241,6 @@ export function ArticleReader({
     <div
       ref={containerRef}
       onScroll={handleScroll}
-      onClick={() => onChromeToggle(false)}
       className="flex-1 min-h-0 h-full overflow-y-auto px-4 pt-[calc(env(safe-area-inset-top,0px)+3.5rem)] pb-[calc(env(safe-area-inset-bottom,0px)+6rem)]"
       style={{ WebkitOverflowScrolling: 'touch', overscrollBehaviorY: 'contain' }}
     >
@@ -257,11 +262,6 @@ export function ArticleReader({
 
           <h1 className="text-2xl font-bold tracking-wider" style={{ color: 'var(--text-primary)' }}>
             {titleMain}
-            {titleSub && (
-              <span className="ml-2 text-lg font-normal" style={{ color: 'var(--text-secondary)' }}>
-                （{titleSub}）
-              </span>
-            )}
           </h1>
 
           <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-sans" style={{ color: 'var(--text-secondary)' }}>
@@ -320,64 +320,6 @@ export function ArticleReader({
           {article.paragraphs.map((para) => {
             const isParaPulsed = pulseParaId === para.id;
 
-            if (settings.scriptMode === 'parallel') {
-              const topScript = settings.parallelOrder === 'tc-sc' ? 'tc' : 'sc';
-              const bottomScript = settings.parallelOrder === 'tc-sc' ? 'sc' : 'tc';
-
-              return (
-                <section
-                  key={para.id}
-                  id={`para-${para.id}`}
-                  className={`rounded-xl overflow-hidden transition-colors ${isParaPulsed ? 'jump-highlight-pulse' : ''}`}
-                  style={{ border: '1px solid var(--border-subtle)' }}
-                >
-                  <div
-                    className="px-3.5 py-3"
-                    data-para-block="true"
-                    data-para-id={para.id}
-                  >
-                    <span
-                      data-ignore-selection="true"
-                      className="inline-block mr-2 px-1.5 py-0.5 rounded text-[11px] font-sans align-middle select-none"
-                      style={{
-                        backgroundColor: 'var(--accent-cinnabar-soft)',
-                        color: 'var(--accent-cinnabar)',
-                        lineHeight: 1.2,
-                      }}
-                    >
-                      {topScript === 'tc' ? '繁' : '简'}
-                    </span>
-                    {renderSegments(para, topScript, false)}
-                  </div>
-                  <div
-                    className="px-3.5 py-3"
-                    data-para-block="true"
-                    data-para-id={para.id}
-                    style={{
-                      backgroundColor: 'var(--bg-parallel-sub)',
-                      borderTop: '1px dashed var(--border-subtle)',
-                      color: 'var(--text-secondary)',
-                    }}
-                  >
-                    <span
-                      data-ignore-selection="true"
-                      className="inline-block mr-2 px-1.5 py-0.5 rounded text-[11px] font-sans align-middle select-none"
-                      style={{
-                        backgroundColor: 'var(--accent-celadon-soft)',
-                        color: 'var(--accent-celadon)',
-                        lineHeight: 1.2,
-                      }}
-                    >
-                      {bottomScript === 'tc' ? '繁' : '简'}
-                    </span>
-                    {renderSegments(para, bottomScript, true)}
-                  </div>
-                </section>
-              );
-            }
-
-            const activeScript = settings.scriptMode === 'tc' ? 'tc' : 'sc';
-
             return (
               <p
                 key={para.id}
@@ -386,7 +328,7 @@ export function ArticleReader({
                 data-para-id={para.id}
                 className={`indent-[2em] px-1 py-0.5 transition-colors ${isParaPulsed ? 'jump-highlight-pulse' : ''}`}
               >
-                {renderSegments(para, activeScript, false)}
+                {renderSegments(para, activeScript)}
               </p>
             );
           })}

@@ -34,7 +34,7 @@ export function OnboardingGuide({ open, onFinish }: OnboardingGuideProps) {
   const steps: GuideStep[] = [
     {
       badge: '第一步 · 字形与注音',
-      title: '简繁对照 · 行间注音',
+      title: '简繁一键切换 · 全文注音',
       subtitle: '专为手机竖屏打造的古典医籍精读排版',
       icon: Languages,
       demo: (
@@ -50,7 +50,7 @@ export function OnboardingGuide({ open, onFinish }: OnboardingGuideProps) {
               className="px-2 py-0.5 rounded-full font-medium"
               style={{ backgroundColor: 'var(--accent-cinnabar)', color: '#FAF7F0' }}
             >
-              简 / 繁 / 上下对照
+              简 / 繁 一键切换
             </span>
             <span
               className="px-2 py-0.5 rounded-full font-medium"
@@ -59,48 +59,32 @@ export function OnboardingGuide({ open, onFinish }: OnboardingGuideProps) {
                 color: 'var(--accent-celadon)',
               }}
             >
-              行间拼音开关
+              全字注音开关
             </span>
           </div>
           <div
-            className="rounded-xl p-3 font-serif text-[15px] leading-relaxed"
+            className="rounded-xl p-3 font-serif text-[16px] leading-[2.3]"
             style={{ backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border-subtle)' }}
           >
-            <div>
-              <span
-                className="inline-block mr-1.5 px-1 rounded text-[10px] font-sans"
-                style={{ backgroundColor: 'var(--accent-cinnabar-soft)', color: 'var(--accent-cinnabar)' }}
-              >
-                繁
-              </span>
-              居
-              <ruby className="ygw-ruby mx-0.5">
-                肓之上，膏之下
-                <rt>huāng zhī shàng, gāo zhī xià</rt>
-              </ruby>
-              ，若我何？
-            </div>
-            <div
-              className="mt-2 pt-2 text-[14px]"
-              style={{
-                borderTop: '1px dashed var(--border-subtle)',
-                color: 'var(--text-secondary)',
-              }}
-            >
-              <span
-                className="inline-block mr-1.5 px-1 rounded text-[10px] font-sans"
-                style={{ backgroundColor: 'var(--accent-celadon-soft)', color: 'var(--accent-celadon)' }}
-              >
-                简
-              </span>
-              居肓之上，膏之下，若我何？
-            </div>
+            <ruby className="ygw-ruby">居<rt>jū</rt></ruby>
+            <ruby className="ygw-ruby">肓<rt>huāng</rt></ruby>
+            <ruby className="ygw-ruby">之<rt>zhī</rt></ruby>
+            <ruby className="ygw-ruby">上<rt>shàng</rt></ruby>
+            ，
+            <ruby className="ygw-ruby">膏<rt>gāo</rt></ruby>
+            <ruby className="ygw-ruby">之<rt>zhī</rt></ruby>
+            <ruby className="ygw-ruby">下<rt>xià</rt></ruby>
+            ，
+            <ruby className="ygw-ruby">若<rt>ruò</rt></ruby>
+            <ruby className="ygw-ruby">我<rt>wǒ</rt></ruby>
+            <ruby className="ygw-ruby">何<rt>hé</rt></ruby>
+            ？
           </div>
         </div>
       ),
       tips: [
-        '点击顶栏「简/繁/对照」一键切换古籍正字与竖屏上下对照。',
-        '点击顶栏「注音」即可在重点字词上方开启或隐藏带声调拼音。',
+        '点击顶栏「简 / 繁」按钮即可一键在简体与古籍正字繁体之间切换。',
+        '点击顶栏「注音」即可为正文全部汉字开启或关闭带声调拼音。',
       ],
     },
     {
@@ -199,7 +183,7 @@ export function OnboardingGuide({ open, onFinish }: OnboardingGuideProps) {
         </div>
       ),
       tips: [
-        '支持简体、繁体、对照与注音开启状态下自由长按划选。',
+        '支持简体、繁体与全文注音开启状态下自由长按划选。',
         '标有「常见义」的是字典参考。未单独收录的片段可对照所在句理解。',
       ],
     },
@@ -228,7 +212,7 @@ export function OnboardingGuide({ open, onFinish }: OnboardingGuideProps) {
             </div>
           </div>
           <p className="text-xs leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
-            内置 6 篇完整《医古文》经典原文与离线检索引擎：搜简体能找繁体、搜繁体也能找简体与注释，点击命中结果即刻定位高亮。
+            内置 6 篇完整《医古文》经典原文、多套期末考试真题卷（含答案解析）与离线检索引擎：搜简体能找繁体、搜繁体也能找简体与注释。
           </p>
         </div>
       ),

@@ -3,7 +3,6 @@ import { BookOpen, Check, ChevronDown, ChevronUp, Copy, ExternalLink, X } from '
 import type {
   FontSizeLevel,
   LineHeightLevel,
-  ParallelOrder,
   ReaderSettings,
   ScriptMode,
   ThemeMode,
@@ -40,16 +39,10 @@ const THEME_OPTIONS: Array<{ value: ThemeMode; label: string; swatch: string; te
 const SCRIPT_OPTIONS: Array<{ value: ScriptMode; label: string }> = [
   { value: 'sc', label: '简体' },
   { value: 'tc', label: '繁体' },
-  { value: 'parallel', label: '简繁对照' },
 ];
 
 const GITHUB_RELEASES_URL = 'https://github.com/doralt233/yiguwen-reader/releases';
-const APP_VERSION = 'v1.0.2';
-
-const ORDER_OPTIONS: Array<{ value: ParallelOrder; label: string }> = [
-  { value: 'tc-sc', label: '上繁下简' },
-  { value: 'sc-tc', label: '上简下繁' },
-];
+const APP_VERSION = 'v1.0.3';
 
 /**
  * 全屏阅读设置表单页：
@@ -202,7 +195,7 @@ export function SettingsSheet({
             <div className="text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>
               字形显示
             </div>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-2 gap-2">
               {SCRIPT_OPTIONS.map((opt) => {
                 const active = settings.scriptMode === opt.value;
                 return (
@@ -222,29 +215,6 @@ export function SettingsSheet({
                 );
               })}
             </div>
-
-            {settings.scriptMode === 'parallel' && (
-              <div className="grid grid-cols-2 gap-2 pt-1">
-                {ORDER_OPTIONS.map((ord) => {
-                  const active = settings.parallelOrder === ord.value;
-                  return (
-                    <button
-                      key={ord.value}
-                      type="button"
-                      onClick={() => onUpdate({ parallelOrder: ord.value })}
-                      className="h-9 rounded-lg text-xs font-medium"
-                      style={{
-                        backgroundColor: active ? 'var(--accent-celadon-soft)' : 'var(--bg-surface)',
-                        color: active ? 'var(--accent-celadon)' : 'var(--text-secondary)',
-                        border: `1px solid ${active ? 'var(--accent-celadon)' : 'var(--border-subtle)'}`,
-                      }}
-                    >
-                      {ord.label}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
           </section>
 
           {/* 字号与行距 */}
@@ -318,9 +288,9 @@ export function SettingsSheet({
           >
             <div className="flex items-center justify-between gap-4">
               <div>
-                <div className="text-sm font-medium">行间拼音注音</div>
+                <div className="text-sm font-medium">全文行间注音</div>
                 <div className="text-xs mt-0.5" style={{ color: 'var(--text-muted)' }}>
-                  在重点字词上方标注带声调拼音
+                  开启后在正文所有汉字上方标注带声调拼音
                 </div>
               </div>
               <button

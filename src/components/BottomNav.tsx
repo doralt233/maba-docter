@@ -1,32 +1,31 @@
-import { BookOpen, List, Search, Bookmark } from 'lucide-react';
+import { BookOpen, List, Search, Bookmark, ClipboardList } from 'lucide-react';
 import type { ActiveTab } from '../types/article';
 
 interface BottomNavProps {
   activeTab: ActiveTab;
   vocabCount: number;
-  hidden: boolean;
   onChangeTab: (tab: ActiveTab) => void;
 }
 
 const NAV_ITEMS: Array<{ id: ActiveTab; label: string; icon: typeof BookOpen }> = [
   { id: 'toc', label: '目录', icon: List },
   { id: 'reader', label: '精读', icon: BookOpen },
+  { id: 'exams', label: '试卷', icon: ClipboardList },
   { id: 'search', label: '搜索', icon: Search },
   { id: 'vocab', label: '生词本', icon: Bookmark },
 ];
 
-export function BottomNav({ activeTab, vocabCount, hidden, onChangeTab }: BottomNavProps) {
+export function BottomNav({ activeTab, vocabCount, onChangeTab }: BottomNavProps) {
   return (
     <nav
-      className="fixed bottom-0 left-0 right-0 z-30 safe-bottom transition-transform duration-200 ease-out font-sans"
+      className="fixed bottom-0 left-0 right-0 z-30 safe-bottom font-sans"
       style={{
         backgroundColor: 'var(--bg-elevated)',
         borderTop: '1px solid var(--border-subtle)',
-        transform: hidden ? 'translateY(100%)' : 'translateY(0)',
       }}
       aria-label="主导航"
     >
-      <div className="grid grid-cols-4 h-14 max-w-2xl mx-auto">
+      <div className="grid grid-cols-5 h-14 max-w-2xl mx-auto">
         {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
           const active = activeTab === id;
           return (

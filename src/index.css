@@ -202,20 +202,23 @@ body,
   background-color: var(--highlight-bg);
 }
 
-/* Ruby 注音排版优化 */
+/* Ruby 全字注音排版优化 */
 ruby.ygw-ruby {
   ruby-position: over;
   ruby-align: center;
+  margin: 0 0.04em;
 }
 
 ruby.ygw-ruby rt {
   font-family: -apple-system, BlinkMacSystemFont, "Noto Sans SC", sans-serif;
-  font-size: 0.56em;
+  font-size: 0.5em;
   line-height: 1.15;
   color: var(--accent-celadon);
   font-weight: 500;
-  letter-spacing: 0.01em;
-  padding-bottom: 1px;
+  letter-spacing: 0;
+  padding: 0 0.08em 1px;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 /* 搜索/生词本跳转命中后的 2.5 秒高亮脉冲动效 */

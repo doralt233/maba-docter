@@ -6,7 +6,6 @@ import type {
   JumpTarget,
   Paragraph,
   ReaderSettings,
-  ScriptMode,
   TextSegment,
   VocabItem,
 } from './types/article';
@@ -41,10 +40,9 @@ import { SettingsSheet } from './components/SettingsSheet';
 import { SplashScreen } from './components/SplashScreen';
 import { OnboardingGuide } from './components/OnboardingGuide';
 import { TocView } from './components/TocView';
+import { ExamView } from './components/ExamView';
 import { SearchView } from './components/SearchView';
 import { VocabView } from './components/VocabView';
-
-const SCRIPT_CYCLE: ScriptMode[] = ['sc', 'tc', 'parallel'];
 
 export default function App() {
   const [settings, setSettings] = useState<ReaderSettings>(() => loadSettings());
@@ -68,7 +66,7 @@ export default function App() {
     }
   });
   const [activeTab, setActiveTab] = useState<ActiveTab>('reader');
-  const [chromeCollapsed, setChromeCollapsed] = useState(false);
+  const [selectedExamPaperId, setSelectedExamPaperId] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [selectedTerm, setSelectedTerm] = useState<{
     paragraph: Paragraph;
@@ -111,12 +109,11 @@ export default function App() {
     setSettings((prev) => ({ ...prev, ...patch }));
   }, []);
 
-  const cycleScriptMode = useCallback(() => {
-    setSettings((prev) => {
-      const idx = SCRIPT_CYCLE.indexOf(prev.scriptMode);
-      const next = SCRIPT_CYCLE[(idx + 1) % SCRIPT_CYCLE.length];
-      return { ...prev, scriptMode: next };
-    });
+  const toggleScriptMode = useCallback(() => {
+    setSettings((prev) => ({
+      ...prev,
+      scriptMode: prev.scriptMode === 'sc' ? 'tc' : 'sc',
+    }));
   }, []);
 
   const handleSelectArticle = useCallback((articleId: string) => {
@@ -126,7 +123,6 @@ export default function App() {
       return next;
     });
     setActiveTab('reader');
-    setChromeCollapsed(false);
   }, []);
 
   const handleScrollSave = useCallback((articleId: string, scrollTop: number) => {
@@ -280,9 +276,12 @@ export default function App() {
         setSettingsOpen(false);
         return;
       }
+      if (activeTab === 'exams' && selectedExamPaperId) {
+        setSelectedExamPaperId(null);
+        return;
+      }
       if (activeTab !== 'reader') {
         setActiveTab('reader');
-        setChromeCollapsed(false);
         return;
       }
       const now = Date.now();
@@ -293,7 +292,16 @@ export default function App() {
         showToast('再按一次退出应用');
       }
     });
-  }, [showOnboarding, handleFinishOnboarding, translationResult, selectedTerm, settingsOpen, activeTab, showToast]);
+  }, [
+    showOnboarding,
+    handleFinishOnboarding,
+    translationResult,
+    selectedTerm,
+    settingsOpen,
+    activeTab,
+    selectedExamPaperId,
+    showToast,
+  ]);
 
   return (
     <div className="relative h-full w-full flex flex-col overflow-hidden">
@@ -301,8 +309,7 @@ export default function App() {
         <TopBar
           article={currentArticle}
           settings={settings}
-          collapsed={chromeCollapsed}
-          onCycleScript={cycleScriptMode}
+          onToggleScript={toggleScriptMode}
           onTogglePinyin={() => updateSettings({ showPinyin: !settings.showPinyin })}
           onOpenSettings={() => setSettingsOpen(true)}
           onOpenToc={() => setActiveTab('toc')}
@@ -322,7 +329,6 @@ export default function App() {
             onRequestTranslate={handleRequestTranslate}
             onSelectArticle={handleSelectArticle}
             onScrollSave={handleScrollSave}
-            onChromeToggle={setChromeCollapsed}
             onJumpConsumed={() => setJumpTarget(null)}
           />
         )}
@@ -333,6 +339,13 @@ export default function App() {
             currentArticleId={currentArticle.id}
             scriptMode={settings.scriptMode}
             onSelectArticle={handleSelectArticle}
+          />
+        )}
+
+        {activeTab === 'exams' && (
+          <ExamView
+            selectedPaperId={selectedExamPaperId}
+            onSelectPaper={setSelectedExamPaperId}
           />
         )}
 
@@ -358,11 +371,7 @@ export default function App() {
       <BottomNav
         activeTab={activeTab}
         vocabCount={vocab.length}
-        hidden={activeTab === 'reader' && chromeCollapsed}
-        onChangeTab={(tab) => {
-          setActiveTab(tab);
-          setChromeCollapsed(false);
-        }}
+        onChangeTab={(tab) => setActiveTab(tab)}
       />
 
       <AnnotationSheet

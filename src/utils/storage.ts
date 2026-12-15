@@ -24,7 +24,6 @@ export function markOnboardingSeen(): void {
 
 export const DEFAULT_SETTINGS: ReaderSettings = {
   scriptMode: 'sc',
-  parallelOrder: 'tc-sc',
   showPinyin: false,
   showHighlights: true,
   theme: 'xuan',
@@ -36,7 +35,12 @@ export function loadSettings(): ReaderSettings {
   try {
     const raw = localStorage.getItem(SETTINGS_KEY);
     if (!raw) return DEFAULT_SETTINGS;
-    return { ...DEFAULT_SETTINGS, ...JSON.parse(raw) };
+    const parsed = JSON.parse(raw) as Partial<ReaderSettings> & { scriptMode?: string };
+    return {
+      ...DEFAULT_SETTINGS,
+      ...parsed,
+      scriptMode: parsed.scriptMode === 'tc' ? 'tc' : 'sc',
+    };
   } catch {
     return DEFAULT_SETTINGS;
   }

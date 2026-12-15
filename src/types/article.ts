@@ -27,16 +27,14 @@ export interface Article {
   paragraphs: Paragraph[];
 }
 
-export type ScriptMode = 'sc' | 'tc' | 'parallel';
-export type ParallelOrder = 'tc-sc' | 'sc-tc';
+export type ScriptMode = 'sc' | 'tc';
 export type ThemeMode = 'xuan' | 'white' | 'dark';
 export type FontSizeLevel = 1 | 2 | 3 | 4;
 export type LineHeightLevel = 'compact' | 'normal' | 'relaxed';
-export type ActiveTab = 'toc' | 'reader' | 'search' | 'vocab';
+export type ActiveTab = 'toc' | 'reader' | 'exams' | 'search' | 'vocab';
 
 export interface ReaderSettings {
   scriptMode: ScriptMode;
-  parallelOrder: ParallelOrder;
   showPinyin: boolean;
   showHighlights: boolean;
   theme: ThemeMode;

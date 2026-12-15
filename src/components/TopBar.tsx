@@ -4,8 +4,7 @@ import type { Article, ReaderSettings, ScriptMode } from '../types/article';
 interface TopBarProps {
   article: Article;
   settings: ReaderSettings;
-  collapsed: boolean;
-  onCycleScript: () => void;
+  onToggleScript: () => void;
   onTogglePinyin: () => void;
   onOpenSettings: () => void;
   onOpenToc: () => void;
@@ -14,14 +13,12 @@ interface TopBarProps {
 const SCRIPT_LABEL: Record<ScriptMode, string> = {
   sc: '简',
   tc: '繁',
-  parallel: '对照',
 };
 
 export function TopBar({
   article,
   settings,
-  collapsed,
-  onCycleScript,
+  onToggleScript,
   onTogglePinyin,
   onOpenSettings,
   onOpenToc,
@@ -30,11 +27,10 @@ export function TopBar({
 
   return (
     <header
-      className="fixed top-0 left-0 right-0 z-30 safe-top transition-transform duration-200 ease-out"
+      className="fixed top-0 left-0 right-0 z-30 safe-top"
       style={{
         backgroundColor: 'var(--bg-elevated)',
         borderBottom: '1px solid var(--border-subtle)',
-        transform: collapsed ? 'translateY(-100%)' : 'translateY(0)',
       }}
     >
       <div className="flex items-center justify-between h-12 px-3 max-w-2xl mx-auto">
@@ -58,14 +54,14 @@ export function TopBar({
         <div className="flex items-center gap-1.5 shrink-0 font-sans">
           <button
             type="button"
-            onClick={onCycleScript}
+            onClick={onToggleScript}
             className="inline-flex items-center gap-1 px-2.5 h-8 rounded-full text-xs font-medium transition-colors"
             style={{
               backgroundColor: 'var(--bg-surface)',
               color: 'var(--text-primary)',
               border: '1px solid var(--border-subtle)',
             }}
-            aria-label="切换简繁模式"
+            aria-label="一键切换简繁"
           >
             <Languages className="w-3.5 h-3.5" style={{ color: 'var(--accent-cinnabar)' }} />
             <span>{SCRIPT_LABEL[settings.scriptMode]}</span>
