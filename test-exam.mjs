@@ -7,7 +7,21 @@ const clean = text => text.replace(/[^\p{Script=Han}]/gu, '')
 try {
   const { EXAM_PAPERS } = await load('data/exams/index')
   const { ARTICLES } = await load('data/articles/index')
-  const { bank, labels, poolFor, randomPaper, sample, sources, statsFor } = await load('utils/exam')
+  const {
+    bank,
+    bankById,
+    labels,
+    poolFor,
+    randomPaper,
+    sample,
+    sources,
+    statsFor,
+    recordWrongQuestion,
+    addManualWrongQuestion,
+    removeWrongQuestion,
+    toggleWrongQuestion,
+    collectWrongChoices,
+  } = await load('utils/exam')
   const texts = new Map(ARTICLES.map(a => ['《'+a.titleSc+'》',
     clean(a.paragraphs.flatMap(p => p.segments.map(s => s.sc)).join(''))]))
   assert.equal(bank.length,171)
@@ -61,7 +75,46 @@ try {
   assert.throws(()=>sample(bank,bank.length+1))
   assert.equal(randomPaper(['missing']),null)
   assert.equal(randomPaper([bank[0].q.id,bank[0].q.id]),null)
-  console.log('9 套卷、171 题、原文对照、随机抽题与计分检查通过')
+
+  // 错题本核心逻辑检查
+  const sampleChoice = bank.find(x => x.type === 'single_choice')
+  const sampleSubjective = bank.find(x => x.type !== 'single_choice')
+  assert(sampleChoice && sampleSubjective && bankById.has(sampleChoice.q.id))
+  const wrongKey = sampleChoice.q.options.find(o => o.key !== sampleChoice.q.answer).key
+  let wb = []
+  wb = recordWrongQuestion(wb, sampleChoice.q.id, wrongKey, 1000)
+  assert.equal(wb.length, 1)
+  assert.equal(wb[0].source, 'auto')
+  assert.equal(wb[0].wrongCount, 1)
+  assert.equal(wb[0].lastWrongAnswer, wrongKey)
+  wb = recordWrongQuestion(wb, sampleChoice.q.id, wrongKey, 2000)
+  assert.equal(wb.length, 1)
+  assert.equal(wb[0].wrongCount, 2)
+  const toggledAdd = toggleWrongQuestion(wb, sampleSubjective.q.id, '我的草稿', 3000)
+  assert.equal(toggledAdd.added, true)
+  assert.equal(toggledAdd.entries.length, 2)
+  assert.equal(toggledAdd.entries[0].source, 'manual')
+  assert.equal(toggledAdd.entries[0].wrongCount, 0)
+  const toggledDel = toggleWrongQuestion(toggledAdd.entries, sampleSubjective.q.id, undefined, 4000)
+  assert.equal(toggledDel.added, false)
+  assert.equal(toggledDel.entries.length, 1)
+  const dupManual = addManualWrongQuestion(toggledDel.entries, sampleChoice.q.id, undefined, 5000)
+  assert.equal(dupManual.length, 1)
+  const batchPaper = EXAM_PAPERS[0]
+  const batchQuestions = batchPaper.sections.flatMap(s => s.questions)
+  const batchChoices = batchQuestions.filter(q => q.options)
+  const batchAnswers = {
+    [batchChoices[0].id]: batchChoices[0].options.find(o => o.key !== batchChoices[0].answer).key,
+    [batchChoices[1].id]: batchChoices[1].answer,
+  }
+  const batchRes = collectWrongChoices([], batchQuestions, batchAnswers, 6000)
+  assert.equal(batchRes.addedCount, 1)
+  assert.equal(batchRes.entries.length, 1)
+  assert.equal(batchRes.entries[0].questionId, batchChoices[0].id)
+  assert.equal(removeWrongQuestion(batchRes.entries, batchChoices[0].id).length, 0)
+  assert.equal(recordWrongQuestion([], 'non-existent-id', 'A', 7000).length, 0)
+
+  console.log('9 套卷、171 题、原文对照、随机抽题、计分与错题本检查通过')
 } finally {
   await server.close()
 }

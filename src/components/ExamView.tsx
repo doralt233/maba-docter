@@ -1,8 +1,26 @@
 import { RandomSetup } from './RandomSetup';
-import { RANDOM_ID, loadSession, randomPaper, saveSession, statsFor, type Session } from '../utils/exam';
+import { WrongBookView } from './WrongBookView';
+import {
+  RANDOM_ID,
+  WRONG_BOOK_ID,
+  collectWrongChoices,
+  loadSession,
+  loadWrongBook,
+  randomPaper,
+  recordWrongQuestion,
+  removeWrongQuestion,
+  saveSession,
+  saveWrongBook,
+  statsFor,
+  toggleWrongQuestion,
+  type Session,
+  type WrongBookEntry,
+} from '../utils/exam';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
+  BookMarked,
+  Check,
   CheckCircle2,
   ChevronDown,
   ChevronRight,
@@ -11,11 +29,12 @@ import {
   Clock,
   Eye,
   EyeOff,
+  Plus,
   RotateCcw,
   XCircle,
 } from 'lucide-react';
 import { EXAM_PAPERS } from '../data/exams';
-import type { ExamQuestion } from '../types/exam';
+import type { ExamPaper, ExamQuestion } from '../types/exam';
 import { useAndroidSafeScroll } from '../hooks/useAndroidSafeScroll';
 
 interface ExamViewProps {
@@ -57,23 +76,81 @@ export function ExamView({ selectedPaperId, onSelectPaper }: ExamViewProps) {
   const paperScrollRef = useRef<HTMLDivElement | null>(null);
 
   const [session, setSession] = useState(loadSession);
+  const [wrongBook, setWrongBook] = useState<WrongBookEntry[]>(() => loadWrongBook());
+  const wrongBookRef = useRef<WrongBookEntry[]>(wrongBook);
+  wrongBookRef.current = wrongBook;
   const [storageError, setStorageError] = useState(false);
+  const [autoAddedNotice, setAutoAddedNotice] = useState<string | null>(null);
+  const recordedFixedMistakesRef = useRef<Map<string, string>>(new Map());
+  const isWrongBook = selectedPaperId === WRONG_BOOK_ID;
   const isRandom = selectedPaperId === RANDOM_ID;
   const ids = session?.ids;
-  const activePaper = useMemo(() => isRandom && ids ? randomPaper(ids) :
-    EXAM_PAPERS.find(p => p.id === selectedPaperId), [isRandom, ids, selectedPaperId]);
+  const activePaper = useMemo(() => {
+    if (isWrongBook) return null;
+    return isRandom && ids ? randomPaper(ids) : EXAM_PAPERS.find(p => p.id === selectedPaperId) ?? null;
+  }, [isWrongBook, isRandom, ids, selectedPaperId]);
   const submitted = isRandom && !!session?.submitted;
+  const wrongBookIds = useMemo(() => new Set(wrongBook.map((e) => e.questionId)), [wrongBook]);
+
+  const updateWrongBook = (updater: (prev: WrongBookEntry[]) => WrongBookEntry[]) => {
+    const prev = wrongBookRef.current;
+    const next = updater(prev);
+    if (next === prev) return;
+    wrongBookRef.current = next;
+    if (!saveWrongBook(next)) {
+      setStorageError(true);
+    }
+    setWrongBook(next);
+  };
+
   const updateSession = (next: Session) => {
     setSession(next);
     setStorageError(!saveSession(next));
   };
   const warning = storageError && <p role="alert">本机保存失败，请在离开前核对答案。</p>;
 
-  const listScrollCtl = useAndroidSafeScroll(listScrollRef, [selectedPaperId]);
+  // 固定卷静默自动收录答错的单选题（去重避免重复展开解析时叠加错误次数）
+  const syncFixedPaperWrongChoices = (
+    paper: ExamPaper,
+    answers: Record<string, string>,
+    onlyQuestionIds?: Set<string>
+  ) => {
+    const questions = paper.sections.flatMap((s) => s.questions);
+    const toRecord: Array<{ id: string; picked: string }> = [];
+    for (const q of questions) {
+      if (!q.options) continue;
+      if (onlyQuestionIds && !onlyQuestionIds.has(q.id)) continue;
+      const picked = answers[q.id];
+      if (!picked || picked === q.answer) continue;
+      const key = `${paper.id}:${q.id}`;
+      if (recordedFixedMistakesRef.current.get(key) === picked) continue;
+      recordedFixedMistakesRef.current.set(key, picked);
+      toRecord.push({ id: q.id, picked });
+    }
+    if (!toRecord.length) return;
+    const baseNow = Date.now();
+    updateWrongBook((prev) => {
+      let next = prev;
+      toRecord.forEach((item, idx) => {
+        next = recordWrongQuestion(next, item.id, item.picked, baseNow + idx);
+      });
+      return next;
+    });
+  };
+
+  const latestFixedSyncRef = useRef<() => void>(() => {});
+  latestFixedSyncRef.current = () => {
+    if (activePaper && !isRandom && !isWrongBook) {
+      syncFixedPaperWrongChoices(activePaper, allAnswers[activePaper.id] ?? {});
+    }
+  };
+
+  const listScrollCtl = useAndroidSafeScroll(listScrollRef, [selectedPaperId, wrongBook.length]);
   const paperScrollCtl = useAndroidSafeScroll(paperScrollRef, [
     selectedPaperId,
     revealAll, submitted,
     Object.keys(revealedIds).length,
+    autoAddedNotice,
   ]);
 
   useEffect(() => {
@@ -85,36 +162,77 @@ export function ExamView({ selectedPaperId, onSelectPaper }: ExamViewProps) {
   useEffect(() => {
     setRevealedIds({});
     setRevealAll(false);
+    setAutoAddedNotice(null);
     paperScrollRef.current?.scrollTo({ top: 0 });
+    return () => {
+      latestFixedSyncRef.current();
+    };
   }, [selectedPaperId]);
+
+  const handleBackToList = () => {
+    latestFixedSyncRef.current();
+    onSelectPaper(null);
+  };
+
+  const handleRemoveFromWrongBook = (questionId: string) => {
+    for (const key of Array.from(recordedFixedMistakesRef.current.keys())) {
+      if (key.endsWith(`:${questionId}`)) {
+        recordedFixedMistakesRef.current.delete(key);
+      }
+    }
+    updateWrongBook((prev) => removeWrongQuestion(prev, questionId));
+  };
+
+  const handleToggleWrongBook = (questionId: string, currentAnswer?: string) => {
+    if (wrongBookIds.has(questionId)) {
+      handleRemoveFromWrongBook(questionId);
+      return;
+    }
+    updateWrongBook((prev) => toggleWrongQuestion(prev, questionId, currentAnswer).entries);
+  };
 
   const answerQuestion = (paperId: string, questionId: string, value: string) => {
     if (isRandom) {
       if (session && !submitted) updateSession({...session, answers: {...session.answers, [questionId]: value}});
       return;
     }
+    const nextPaperAnswers = {
+      ...(allAnswers[paperId] ?? {}),
+      [questionId]: value,
+    };
     setAllAnswers((prev) => ({
       ...prev,
-      [paperId]: {
-        ...(prev[paperId] ?? {}),
-        [questionId]: value,
-      },
+      [paperId]: nextPaperAnswers,
     }));
+    // 若该题答案已展开，选错后立即自动收录
+    if (activePaper && (revealAll || Boolean(revealedIds[questionId]))) {
+      syncFixedPaperWrongChoices(activePaper, nextPaperAnswers, new Set([questionId]));
+    }
   };
 
   const handleToggleReveal = (questionId: string) => {
+    const willReveal = !revealedIds[questionId];
     setRevealedIds((prev) => ({
       ...prev,
-      [questionId]: !prev[questionId],
+      [questionId]: willReveal,
     }));
+    if (willReveal && activePaper && !isRandom) {
+      syncFixedPaperWrongChoices(activePaper, allAnswers[activePaper.id] ?? {}, new Set([questionId]));
+    }
   };
 
   const handleResetPaper = (paperId: string) => {
     if (!window.confirm('清空本卷作答并重新开始？')) return;
     if (isRandom && session) {
       updateSession({...session, answers: {}, submitted: false});
+      setAutoAddedNotice(null);
       paperScrollRef.current?.scrollTo({top: 0});
       return;
+    }
+    for (const key of Array.from(recordedFixedMistakesRef.current.keys())) {
+      if (key.startsWith(`${paperId}:`)) {
+        recordedFixedMistakesRef.current.delete(key);
+      }
     }
     setAllAnswers((prev) => {
       const next = { ...prev };
@@ -124,6 +242,26 @@ export function ExamView({ selectedPaperId, onSelectPaper }: ExamViewProps) {
     setRevealedIds({});
     setRevealAll(false);
   };
+
+  // ===== 错题本页面 =====
+  if (isWrongBook) {
+    return (
+      <WrongBookView
+        entries={wrongBook}
+        storageError={storageError}
+        onBack={() => onSelectPaper(null)}
+        onRemove={handleRemoveFromWrongBook}
+        onToggleManual={(questionId) => handleToggleWrongBook(questionId)}
+        onRecordPracticeWrong={(questionId, wrongAnswer) =>
+          updateWrongBook((prev) => recordWrongQuestion(prev, questionId, wrongAnswer))
+        }
+        onClearAll={() => {
+          recordedFixedMistakesRef.current.clear();
+          updateWrongBook(() => []);
+        }}
+      />
+    );
+  }
 
   // ===== 试卷列表页 =====
   if (!activePaper) {
@@ -149,6 +287,48 @@ export function ExamView({ selectedPaperId, onSelectPaper }: ExamViewProps) {
             </p>
           </header>
           {warning}
+          {/* 错题本快捷入口卡片 */}
+          <button
+            type="button"
+            onClick={() => onSelectPaper(WRONG_BOOK_ID)}
+            className="wrong-book-banner w-full text-left rounded-2xl mb-4 p-4 flex items-center justify-between gap-3 transition-all active:scale-[0.99]"
+          >
+            <div className="flex items-start gap-3 min-w-0">
+              <div
+                className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
+                style={{
+                  backgroundColor: 'var(--accent-cinnabar-soft)',
+                  color: 'var(--accent-cinnabar)',
+                }}
+              >
+                <BookMarked className="w-5 h-5" />
+              </div>
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <span className="font-serif font-bold text-[15.5px]">错题本</span>
+                  <span
+                    className="px-2 py-0.5 rounded-full text-[11px] font-semibold"
+                    style={{
+                      backgroundColor:
+                        wrongBook.length > 0
+                          ? 'var(--accent-cinnabar)'
+                          : 'var(--bg-surface)',
+                      color: wrongBook.length > 0 ? '#FAF7F0' : 'var(--text-muted)',
+                    }}
+                  >
+                    {wrongBook.length} 题
+                  </span>
+                </div>
+                <p className="text-xs mt-1 leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
+                  {wrongBook.length > 0
+                    ? `自动收录 ${wrongBook.filter((e) => e.source === 'auto').length} 题 · 手动添加 ${wrongBook.filter((e) => e.source === 'manual').length} 题 · 点击复习重做`
+                    : '做错的单选题自动收录，也支持手动添加与移除'}
+                </p>
+              </div>
+            </div>
+            <ChevronRight className="w-5 h-5 shrink-0" style={{ color: 'var(--text-muted)' }} />
+          </button>
+
           <RandomSetup session={session} onOpen={next => { updateSession(next); onSelectPaper(RANDOM_ID); }} />
           <h2 className="font-serif font-bold mb-2">综合模拟与分篇练习</h2>
           <details className="mb-4 text-xs leading-relaxed" style={{color:'var(--text-secondary)'}}>
@@ -303,6 +483,23 @@ export function ExamView({ selectedPaperId, onSelectPaper }: ExamViewProps) {
     if (!session || submitted) return;
     const remaining = stats.count - stats.answered;
     if (remaining && !window.confirm('还有 ' + remaining + ' 题未答，仍要交卷吗？未答单选不得分。')) return;
+    const allQuestions = activePaper.sections.flatMap((s) => s.questions);
+    const { entries: nextWrongBook, addedCount, updatedCount } = collectWrongChoices(
+      wrongBook,
+      allQuestions,
+      session.answers
+    );
+    const totalWrongRecorded = addedCount + updatedCount;
+    if (totalWrongRecorded > 0) {
+      wrongBookRef.current = nextWrongBook;
+      setWrongBook(nextWrongBook);
+      if (!saveWrongBook(nextWrongBook)) {
+        setStorageError(true);
+      }
+      setAutoAddedNotice(`已自动将本次答错的 ${totalWrongRecorded} 道单选题收入错题本`);
+    } else {
+      setAutoAddedNotice(null);
+    }
     updateSession({...session, submitted: true});
     paperScrollRef.current?.scrollTo({top:0});
   };
@@ -426,21 +623,50 @@ export function ExamView({ selectedPaperId, onSelectPaper }: ExamViewProps) {
               onChange={e => answerQuestion(activePaper.id, q.id, e.target.value)} />
           </div>
         )}
-        {!isRandom && !revealAll && (
+        <div className="flex flex-wrap items-center gap-2">
+          {!isRandom && !revealAll && (
+            <button
+              type="button"
+              onClick={() => handleToggleReveal(q.id)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium"
+              style={{
+                backgroundColor: showAnswer ? 'var(--bg-surface)' : 'var(--accent-cinnabar-soft)',
+                color: showAnswer ? 'var(--text-secondary)' : 'var(--accent-cinnabar)',
+                border: `1px solid ${showAnswer ? 'var(--border-subtle)' : 'var(--accent-cinnabar)'}`,
+              }}
+            >
+              {showAnswer ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+              <span>{showAnswer ? '收起参考答案' : '查看参考答案与解析'}</span>
+            </button>
+          )}
+
           <button
             type="button"
-            onClick={() => handleToggleReveal(q.id)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium"
+            onClick={() => handleToggleWrongBook(q.id, picked)}
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors"
             style={{
-              backgroundColor: showAnswer ? 'var(--bg-surface)' : 'var(--accent-cinnabar-soft)',
-              color: showAnswer ? 'var(--text-secondary)' : 'var(--accent-cinnabar)',
-              border: `1px solid ${showAnswer ? 'var(--border-subtle)' : 'var(--accent-cinnabar)'}`,
+              backgroundColor: wrongBookIds.has(q.id)
+                ? 'var(--accent-celadon-soft)'
+                : 'var(--bg-surface)',
+              color: wrongBookIds.has(q.id)
+                ? 'var(--accent-celadon)'
+                : 'var(--text-secondary)',
+              border: `1px solid ${wrongBookIds.has(q.id) ? 'var(--accent-celadon)' : 'var(--border-subtle)'}`,
             }}
           >
-            {showAnswer ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-            <span>{showAnswer ? '收起参考答案' : '查看参考答案与解析'}</span>
+            {wrongBookIds.has(q.id) ? (
+              <>
+                <Check className="w-3.5 h-3.5" />
+                <span>已入错题本</span>
+              </>
+            ) : (
+              <>
+                <Plus className="w-3.5 h-3.5" />
+                <span>加入错题本</span>
+              </>
+            )}
           </button>
-        )}
+        </div>
 
         {/* 答案与解析卡片 */}
         {showAnswer && (
@@ -510,7 +736,7 @@ export function ExamView({ selectedPaperId, onSelectPaper }: ExamViewProps) {
         <div className="h-12 max-w-2xl mx-auto flex items-center justify-between gap-2">
           <button
             type="button"
-            onClick={() => onSelectPaper(null)}
+            onClick={handleBackToList}
             className="inline-flex items-center gap-1.5 py-1.5 pr-2 min-w-0"
             style={{ color: 'var(--text-primary)' }}
           >
@@ -526,7 +752,14 @@ export function ExamView({ selectedPaperId, onSelectPaper }: ExamViewProps) {
               : <button className="exam-primary" onClick={submit}>交卷 {stats.answered}/{stats.count}</button>
             ) : <button
               type="button"
-              onClick={() => { setRevealedIds({}); setRevealAll(v => !v); }}
+              onClick={() => {
+                const nextReveal = !revealAll;
+                setRevealedIds({});
+                setRevealAll(nextReveal);
+                if (nextReveal) {
+                  syncFixedPaperWrongChoices(activePaper, allAnswers[activePaper.id] ?? {});
+                }
+              }}
               className="inline-flex items-center gap-1 px-2.5 h-8 rounded-full text-xs font-medium"
               style={{
                 backgroundColor: revealAll ? 'var(--accent-celadon-soft)' : 'var(--bg-surface)',
@@ -576,6 +809,24 @@ export function ExamView({ selectedPaperId, onSelectPaper }: ExamViewProps) {
               {isRandom ? activePaper.coverage.join('、') : activePaper.subtitle + ' · 建议用时 ' + activePaper.durationMinutes + ' 分钟'} · 满分 {activePaper.totalScore} 分
             </p>
             {warning}
+            {autoAddedNotice && (
+              <div
+                className="rounded-xl px-3 py-2 text-xs flex items-center justify-between gap-2"
+                style={{
+                  backgroundColor: 'var(--accent-cinnabar-soft)',
+                  color: 'var(--accent-cinnabar)',
+                }}
+              >
+                <span>{autoAddedNotice}</span>
+                <button
+                  type="button"
+                  onClick={() => onSelectPaper(WRONG_BOOK_ID)}
+                  className="shrink-0 underline font-semibold"
+                >
+                  去复习
+                </button>
+              </div>
+            )}
             <p className="text-xs leading-relaxed">
               {isRandom ? submitted ? '已交卷，答案和解析在各题下方。' : '交卷前可修改，交卷后统一显示答案。' : '可逐题查看解析，或点击上方全显答案。'}
               {stats.count > stats.totalChoices && '主观题请对照答案自评。'}
