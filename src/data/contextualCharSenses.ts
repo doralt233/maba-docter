@@ -26,6 +26,84 @@ interface SenseRule {
  * 每字列出所有义项，按语境精确命中唯一“文中义”，其余义项自动分离至“其他义项”列表。
  */
 const MULTI_SENSE_RULES: Record<string, SenseRule[]> = {
+  矜: [
+    { pinyin: 'jīn', pos: '动词', meaning: '自夸', pattern: /自矜己德/ },
+  ],
+  荐: [
+    { pinyin: 'jiàn', pos: '动词', meaning: '进献、端上', pattern: /珍羞迭荐/ },
+  ],
+  及: [
+    { pinyin: 'jí', pos: '连词', meaning: '等到', pattern: /及治病/ },
+  ],
+  审: [
+    { pinyin: 'shěn', pos: '动词', meaning: '仔细辨明', pattern: /以审之/ },
+  ],
+  固: [
+    { pinyin: 'gù', pos: '副词', meaning: '本来', pattern: /固非耳目/ },
+  ],
+  尚: [
+    { pinyin: 'shàng', pos: '形容词', meaning: '久远', pattern: /由来尚/ },
+  ],
+  日: [
+    { pinyin: 'rì', pos: '名词作状语', meaning: '一天天地', pattern: /和理日济/ },
+  ],
+  肆: [
+    { pinyin: 'sì', pos: '动词', meaning: '放纵', pattern: /轻而肆之/ },
+  ],
+  旦: [
+    { pinyin: 'dàn', pos: '名词', meaning: '天亮', pattern: /达旦/ },
+  ],
+  衔: [
+    { pinyin: 'xián', pos: '动词', meaning: '怀着', pattern: /衔哀/ },
+  ],
+  致: [
+    { pinyin: 'zhì', pos: '动词', meaning: '达到', pattern: /所能致/ },
+  ],
+  稔: [
+    { pinyin: 'rěn', pos: '名词', meaning: '年，古时谷物一年一熟', pattern: /未十稔/ },
+  ],
+  素: [
+    { pinyin: 'sù', pos: '副词', meaning: '平素、向来', pattern: /素多/ },
+  ],
+  赍: [
+    { pinyin: 'jī', pos: '动词', meaning: '怀有、带着', pattern: /赍百年/ },
+  ],
+  婴: [
+    { pinyin: 'yīng', pos: '动词', meaning: '受到、被缠上', pattern: /婴非常/ },
+  ],
+  就: [
+    { pinyin: 'jiù', pos: '动词', meaning: '赴任、就职', pattern: /皆不就/ },
+  ],
+  逆: [
+    { pinyin: 'nì', pos: '副词', meaning: '迎面', pattern: /逆见/ },
+  ],
+  且: [
+    { pinyin: 'qiě', pos: '副词', meaning: '将近', pattern: /年且百岁/ },
+  ],
+  走: [
+    { pinyin: 'zǒu', pos: '动词', meaning: '跑、逃跑', pattern: /退走/ },
+  ],
+  专: [
+    { pinyin: 'zhuān', pos: '动词', meaning: '独揽', pattern: /专国事/ },
+  ],
+  谨: [
+    { pinyin: 'jǐn', pos: '副词', meaning: '恭敬地', pattern: /谨遇之/ },
+  ],
+  归: [
+    { pinyin: 'guī', pos: '使动用法', meaning: '使他回去', pattern: /礼而归之/ },
+  ],
+  示: [
+    { pinyin: 'shì', pos: '动词', meaning: '给人看', pattern: /示而杀之/ },
+  ],
+  末: [
+    { pinyin: 'mò', pos: '名词', meaning: '四肢', pattern: /风淫末疾/ },
+  ],
+  御: [
+    { pinyin: 'yù', pos: '动词', meaning: '劝阻、制止', pattern: /主不能御/ },
+  ],
+  觉: [
+    { pinyin: 'jué', pos: '动词', meaning: '睡醒', pattern: /公觉/ },
+  ],
   年: [
     { pinyin: 'nián', pos: '名词', meaning: '年龄', pattern: /年且百岁|年老/ },
   ],
@@ -259,7 +337,7 @@ const MULTI_SENSE_RULES: Record<string, SenseRule[]> = {
   间: [
     { pinyin: 'jiàn', pos: '副词', meaning: '私下、悄悄地（避开旁人）', pattern: /间与语/, needsContext: true },
     { pinyin: 'jiàn', pos: '动词', meaning: '病势减轻、好转', pattern: /必间|间必有言/, needsContext: true },
-    { pinyin: 'jiān', pos: '名词', meaning: '片刻、一会儿', pattern: /有间/ },
+    { pinyin: 'jiàn', pos: '名词', meaning: '片刻、一会儿', pattern: /有间/ },
     { pinyin: 'jiān', pos: '名词', meaning: '中间、期间、之中', pattern: /肠胃间|一月之间|胸脏之间|中间三日/ },
   ],
   视: [
@@ -281,7 +359,19 @@ const MULTI_SENSE_RULES: Record<string, SenseRule[]> = {
     { pinyin: 'yuè', pos: '名词', meaning: '音乐、乐曲', pattern: /先王之乐|广乐|三代之乐/ },
     { pinyin: 'lè', pos: '形容词/名词', meaning: '快乐、欢愉、享乐', pattern: /甚乐|不乐|哀乐|乐足/ },
   ],
+  较: [
+    { pinyin: 'jiào', pos: '通假字', meaning: '按广西中医药大学课件，通“皎”，明显、明晰。', pattern: /较而论之/ },
+  ],
+  俞: [
+    { pinyin: 'yú', pos: '人名', meaning: '古代医家名中的用字', pattern: /俞跗|少俞/ },
+    { pinyin: 'shù', pos: '名词', meaning: '腧穴', pattern: /俞穴|府俞/ },
+  ],
+  殆: [
+    { pinyin: 'dài', pos: '副词', meaning: '大概、恐怕', pattern: /殆非人/ },
+    { pinyin: 'dài', pos: '形容词', meaning: '危险', pattern: /其不殆/ },
+  ],
   难: [
+    { pinyin: 'nàn', pos: '名词', meaning: '疑难问题，这里是书名用字', pattern: /八十一难/ },
     { pinyin: 'nàn', pos: '动词', meaning: '质问、诘问', pattern: /或难其异/, needsContext: true },
     { pinyin: 'nàn', pos: '名词', meaning: '灾祸、患难', pattern: /众难/ },
     { pinyin: 'nán', pos: '形容词', meaning: '困难、不易' },
@@ -432,6 +522,7 @@ const MULTI_SENSE_RULES: Record<string, SenseRule[]> = {
     { pinyin: 'shēng', pos: '名词', meaning: '生命、生存、养生' },
   ],
   为: [
+    { pinyin: 'wéi', pos: '动词', meaning: '医治', pattern: /医缓为之/ },
     { pinyin: 'wéi', pos: '动词', meaning: '做、准备', pattern: /馈人为之/ },
     { pinyin: 'wéi', pos: '动词', meaning: '判作、认为', pattern: /以为年|以为其人|以为不然|以吾言为/ },
     { pinyin: 'wèi', pos: '介词', meaning: '为了、因为', pattern: /徒为/ },

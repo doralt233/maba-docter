@@ -42,7 +42,7 @@ const SCRIPT_OPTIONS: Array<{ value: ScriptMode; label: string }> = [
 ];
 
 const GITHUB_RELEASES_URL = 'https://github.com/doralt233/yiguwen-reader/releases';
-const APP_VERSION = 'v1.0.3';
+const APP_VERSION = 'v1.0.4';
 
 /**
  * 全屏阅读设置表单页：

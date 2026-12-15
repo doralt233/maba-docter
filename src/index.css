@@ -254,3 +254,38 @@ ruby.ygw-ruby rt {
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
+
+.random-setup {
+  color: var(--accent-celadon);
+  background: var(--accent-celadon-soft);
+  border: 1px solid var(--border-subtle);
+}
+.random-setup select, .random-setup .count, .random-setup .resume, .exam-input {
+  min-width: 0;
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  border: 1px solid var(--border-subtle);
+  padding: .55rem;
+  border-radius: .65rem;
+  font-size: .875rem;
+}
+.random-setup .count[aria-pressed=true] {
+  background: var(--accent-celadon);
+  color: var(--bg-elevated);
+}
+.random-setup .resume, .exam-primary, .exam-input { width: 100%; }
+.exam-primary {
+  border-radius: .75rem;
+  padding: .7rem 1rem;
+  background: var(--accent-cinnabar);
+  color: var(--bg-elevated);
+  font-size: .94rem;
+  font-weight: 600;
+}
+.exam-input {
+  line-height: 1.65;
+  font-size: 1rem;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.exam-input:focus { outline: 2px solid var(--accent-celadon); }

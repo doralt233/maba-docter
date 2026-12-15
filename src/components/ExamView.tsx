@@ -1,3 +1,5 @@
+import { RandomSetup } from './RandomSetup';
+import { RANDOM_ID, loadSession, randomPaper, saveSession, statsFor, type Session } from '../utils/exam';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
@@ -13,7 +15,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { EXAM_PAPERS } from '../data/exams';
-import type { ExamPaper, ExamQuestion } from '../types/exam';
+import type { ExamQuestion } from '../types/exam';
 import { useAndroidSafeScroll } from '../hooks/useAndroidSafeScroll';
 
 interface ExamViewProps {
@@ -30,44 +32,20 @@ function loadExamAnswers(): AnswerRecord {
     const raw = localStorage.getItem(EXAM_STORAGE_KEY);
     if (!raw) return {};
     const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === 'object' ? (parsed as AnswerRecord) : {};
+    if (!parsed || typeof parsed !== 'object') return {};
+    const answers: AnswerRecord = {};
+    for (const paper of EXAM_PAPERS) {
+      const row: Record<string, string> = {};
+      for (const q of paper.sections.flatMap(section => section.questions)) {
+        const answer = parsed[paper.id]?.[q.id];
+        if (typeof answer === 'string' && (!q.options || q.options.some(opt => opt.key === answer))) row[q.id] = answer;
+      }
+      answers[paper.id] = row;
+    }
+    return answers;
   } catch {
     return {};
   }
-}
-
-function saveExamAnswers(data: AnswerRecord): void {
-  try {
-    localStorage.setItem(EXAM_STORAGE_KEY, JSON.stringify(data));
-  } catch {
-    // ignore storage errors
-  }
-}
-
-function getPaperChoiceStats(paper: ExamPaper, answers: Record<string, string>) {
-  let totalChoices = 0;
-  let answeredChoices = 0;
-  let correctChoices = 0;
-  let earnedScore = 0;
-  let maxChoiceScore = 0;
-
-  for (const sec of paper.sections) {
-    if (sec.type !== 'single_choice') continue;
-    for (const q of sec.questions) {
-      totalChoices += 1;
-      maxChoiceScore += q.score;
-      const picked = answers[q.id];
-      if (picked) {
-        answeredChoices += 1;
-        if (picked === q.answer) {
-          correctChoices += 1;
-          earnedScore += q.score;
-        }
-      }
-    }
-  }
-
-  return { totalChoices, answeredChoices, correctChoices, earnedScore, maxChoiceScore };
 }
 
 export function ExamView({ selectedPaperId, onSelectPaper }: ExamViewProps) {
@@ -78,20 +56,30 @@ export function ExamView({ selectedPaperId, onSelectPaper }: ExamViewProps) {
   const listScrollRef = useRef<HTMLDivElement | null>(null);
   const paperScrollRef = useRef<HTMLDivElement | null>(null);
 
-  const activePaper = useMemo(
-    () => EXAM_PAPERS.find((p) => p.id === selectedPaperId) ?? null,
-    [selectedPaperId]
-  );
+  const [session, setSession] = useState(loadSession);
+  const [storageError, setStorageError] = useState(false);
+  const isRandom = selectedPaperId === RANDOM_ID;
+  const ids = session?.ids;
+  const activePaper = useMemo(() => isRandom && ids ? randomPaper(ids) :
+    EXAM_PAPERS.find(p => p.id === selectedPaperId), [isRandom, ids, selectedPaperId]);
+  const submitted = isRandom && !!session?.submitted;
+  const updateSession = (next: Session) => {
+    setSession(next);
+    setStorageError(!saveSession(next));
+  };
+  const warning = storageError && <p role="alert">本机保存失败，请在离开前核对答案。</p>;
 
   const listScrollCtl = useAndroidSafeScroll(listScrollRef, [selectedPaperId]);
   const paperScrollCtl = useAndroidSafeScroll(paperScrollRef, [
     selectedPaperId,
-    revealAll,
+    revealAll, submitted,
     Object.keys(revealedIds).length,
   ]);
 
   useEffect(() => {
-    saveExamAnswers(allAnswers);
+    try {
+      localStorage.setItem(EXAM_STORAGE_KEY, JSON.stringify(allAnswers));
+    } catch { setStorageError(true); }
   }, [allAnswers]);
 
   useEffect(() => {
@@ -100,12 +88,16 @@ export function ExamView({ selectedPaperId, onSelectPaper }: ExamViewProps) {
     paperScrollRef.current?.scrollTo({ top: 0 });
   }, [selectedPaperId]);
 
-  const handleChooseOption = (paperId: string, questionId: string, optionKey: string) => {
+  const answerQuestion = (paperId: string, questionId: string, value: string) => {
+    if (isRandom) {
+      if (session && !submitted) updateSession({...session, answers: {...session.answers, [questionId]: value}});
+      return;
+    }
     setAllAnswers((prev) => ({
       ...prev,
       [paperId]: {
         ...(prev[paperId] ?? {}),
-        [questionId]: optionKey,
+        [questionId]: value,
       },
     }));
   };
@@ -118,6 +110,12 @@ export function ExamView({ selectedPaperId, onSelectPaper }: ExamViewProps) {
   };
 
   const handleResetPaper = (paperId: string) => {
+    if (!window.confirm('清空本卷作答并重新开始？')) return;
+    if (isRandom && session) {
+      updateSession({...session, answers: {}, submitted: false});
+      paperScrollRef.current?.scrollTo({top: 0});
+      return;
+    }
     setAllAnswers((prev) => {
       const next = { ...prev };
       delete next[paperId];
@@ -147,14 +145,22 @@ export function ExamView({ selectedPaperId, onSelectPaper }: ExamViewProps) {
               <h1 className="text-xl font-serif font-bold tracking-wide">医古文期末试卷</h1>
             </div>
             <p className="text-xs leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
-              精选 {EXAM_PAPERS.length} 套中医药本科《医古文》期末考试全真模拟卷（共 {totalQuestions} 题），含选择题自动判分与全套参考答案解析，全程离线可用。
+              {EXAM_PAPERS.length} 套练习 · {totalQuestions} 题 · 离线保存作答
             </p>
           </header>
+          {warning}
+          <RandomSetup session={session} onOpen={next => { updateSession(next); onSelectPaper(RANDOM_ID); }} />
+          <h2 className="font-serif font-bold mb-2">综合模拟与分篇练习</h2>
+          <details className="mb-4 text-xs leading-relaxed" style={{color:'var(--text-secondary)'}}>
+            <summary>题目来源与评分说明</summary>
+            <p className="mt-2">D 至 I 卷参考广西中医药大学医古文教研室公开课件编写。前三篇另参考江苏自考网《医古文（一）》模拟试题一至三。均为学习练习，未标作学校历年真题。</p>
+            <p>引文以本应用正文为准。主观题允许合理异译和不同断句，请对照解析自评。</p>
+          </details>
 
           <div className="space-y-3.5">
             {EXAM_PAPERS.map((paper) => {
               const paperAnswers = allAnswers[paper.id] ?? {};
-              const stats = getPaperChoiceStats(paper, paperAnswers);
+              const stats = statsFor(paper, paperAnswers);
               const qCount = paper.sections.reduce((n, sec) => n + sec.questions.length, 0);
 
               return (
@@ -230,9 +236,9 @@ export function ExamView({ selectedPaperId, onSelectPaper }: ExamViewProps) {
                         <span>
                           共 {paper.sections.length} 大题 · {qCount} 小题
                         </span>
-                        {stats.answeredChoices > 0 ? (
+                        {stats.answered > 0 ? (
                           <span style={{ color: 'var(--accent-celadon)' }} className="font-medium">
-                            单选已答 {stats.answeredChoices}/{stats.totalChoices} · 得 {stats.earnedScore}/{stats.maxChoiceScore} 分
+                            已答 {stats.answered}/{stats.count} 题
                           </span>
                         ) : (
                           <span>点击开始作答 / 核对解析</span>
@@ -290,14 +296,21 @@ export function ExamView({ selectedPaperId, onSelectPaper }: ExamViewProps) {
   }
 
   // ===== 单套试卷作答与解析页 =====
-  const paperAnswers = allAnswers[activePaper.id] ?? {};
-  const stats = getPaperChoiceStats(activePaper, paperAnswers);
+  const paperAnswers = (isRandom ? session?.answers : allAnswers[activePaper.id]) ?? {};
+  const stats = statsFor(activePaper, paperAnswers);
 
+  const submit = () => {
+    if (!session || submitted) return;
+    const remaining = stats.count - stats.answered;
+    if (remaining && !window.confirm('还有 ' + remaining + ' 题未答，仍要交卷吗？未答单选不得分。')) return;
+    updateSession({...session, submitted: true});
+    paperScrollRef.current?.scrollTo({top:0});
+  };
   const renderQuestionCard = (q: ExamQuestion, sectionType: string, num: number) => {
     const isChoice = sectionType === 'single_choice' && q.options;
     const picked = paperAnswers[q.id];
     const isCorrect = picked === q.answer;
-    const showAnswer = revealAll || Boolean(revealedIds[q.id]) || (isChoice && Boolean(picked));
+    const showAnswer = isRandom ? submitted : revealAll || Boolean(revealedIds[q.id]);
 
     return (
       <div
@@ -351,12 +364,16 @@ export function ExamView({ selectedPaperId, onSelectPaper }: ExamViewProps) {
             {q.options.map((opt) => {
               const selected = picked === opt.key;
               const optIsCorrect = opt.key === q.answer;
-              const revealState = Boolean(picked) || revealAll;
+              const revealState = showAnswer;
 
               let borderColor = 'var(--border-subtle)';
               let bgColor = 'var(--bg-surface)';
               let textColor = 'var(--text-primary)';
 
+              if (selected && !revealState) {
+                borderColor = 'var(--accent-celadon)';
+                bgColor = 'var(--accent-celadon-soft)';
+              }
               if (revealState) {
                 if (optIsCorrect) {
                   borderColor = 'var(--accent-celadon)';
@@ -373,7 +390,9 @@ export function ExamView({ selectedPaperId, onSelectPaper }: ExamViewProps) {
                 <button
                   key={opt.key}
                   type="button"
-                  onClick={() => handleChooseOption(activePaper.id, q.id, opt.key)}
+                  disabled={submitted}
+                  aria-pressed={selected}
+                  onClick={() => answerQuestion(activePaper.id, q.id, opt.key)}
                   className="w-full text-left rounded-xl px-3.5 py-2.5 text-[13.5px] flex items-start gap-2.5 transition-colors"
                   style={{
                     backgroundColor: bgColor,
@@ -395,8 +414,19 @@ export function ExamView({ selectedPaperId, onSelectPaper }: ExamViewProps) {
           </div>
         )}
 
-        {/* 主观题展开答案按钮 */}
-        {!isChoice && !revealAll && (
+        {!isChoice && (
+          <div className="space-y-1">
+            <label htmlFor={q.id} className="text-xs">我的作答</label>
+            {sectionType === 'punctuation' && !picked && !submitted && (
+              <button type="button" className="ml-3 text-xs underline" onClick={() => answerQuestion(activePaper.id, q.id, q.stem)}>填入原文再加标点</button>
+            )}
+            <textarea id={q.id} rows={sectionType === 'term_explain' ? 2 : 5}
+              className="exam-input" placeholder={submitted ? '未作答' : '在这里写下你的答案'}
+              readOnly={submitted} value={picked ?? ''}
+              onChange={e => answerQuestion(activePaper.id, q.id, e.target.value)} />
+          </div>
+        )}
+        {!isRandom && !revealAll && (
           <button
             type="button"
             onClick={() => handleToggleReveal(q.id)}
@@ -423,8 +453,9 @@ export function ExamView({ selectedPaperId, onSelectPaper }: ExamViewProps) {
           >
             <div className="flex items-center justify-between gap-2">
               <span className="font-semibold" style={{ color: 'var(--accent-celadon)' }}>
-                {isChoice ? `正确答案：${q.answer}` : '参考答案'}
+                {isChoice ? `正确答案：${q.answer}` : '参考答案 · 自行核对'}
               </span>
+              {isChoice && !picked && <span>未作答</span>}
               {isChoice && picked && (
                 <span
                   className="font-medium"
@@ -485,14 +516,17 @@ export function ExamView({ selectedPaperId, onSelectPaper }: ExamViewProps) {
           >
             <ArrowLeft className="w-4 h-4 shrink-0" style={{ color: 'var(--accent-cinnabar)' }} />
             <span className="font-serif font-bold text-sm truncate">
-              {activePaper.code} · {activePaper.difficulty}
+              {isRandom ? '返回试卷' : activePaper.code + ' · ' + activePaper.difficulty}
             </span>
           </button>
 
           <div className="flex items-center gap-1.5 shrink-0">
-            <button
+            {isRandom ? (submitted
+              ? <button className="text-sm" onClick={() => onSelectPaper(null)}>再抽一组</button>
+              : <button className="exam-primary" onClick={submit}>交卷 {stats.answered}/{stats.count}</button>
+            ) : <button
               type="button"
-              onClick={() => setRevealAll((v) => !v)}
+              onClick={() => { setRevealedIds({}); setRevealAll(v => !v); }}
               className="inline-flex items-center gap-1 px-2.5 h-8 rounded-full text-xs font-medium"
               style={{
                 backgroundColor: revealAll ? 'var(--accent-celadon-soft)' : 'var(--bg-surface)',
@@ -502,7 +536,7 @@ export function ExamView({ selectedPaperId, onSelectPaper }: ExamViewProps) {
             >
               {revealAll ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
               <span>{revealAll ? '隐藏答案' : '全显答案'}</span>
-            </button>
+            </button>}
 
             <button
               type="button"
@@ -539,18 +573,23 @@ export function ExamView({ selectedPaperId, onSelectPaper }: ExamViewProps) {
           >
             <h1 className="font-serif font-bold text-lg leading-snug">{activePaper.title}</h1>
             <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>
-              {activePaper.subtitle} · 满分 {activePaper.totalScore} 分 · 建议用时 {activePaper.durationMinutes} 分钟
+              {isRandom ? activePaper.coverage.join('、') : activePaper.subtitle + ' · 建议用时 ' + activePaper.durationMinutes + ' 分钟'} · 满分 {activePaper.totalScore} 分
+            </p>
+            {warning}
+            <p className="text-xs leading-relaxed">
+              {isRandom ? submitted ? '已交卷，答案和解析在各题下方。' : '交卷前可修改，交卷后统一显示答案。' : '可逐题查看解析，或点击上方全显答案。'}
+              {stats.count > stats.totalChoices && '主观题请对照答案自评。'}
             </p>
             <div
               className="pt-2.5 flex items-center justify-between text-xs"
               style={{ borderTop: '1px dashed var(--border-subtle)' }}
             >
               <span style={{ color: 'var(--text-secondary)' }}>
-                单选题进度：{stats.answeredChoices} / {stats.totalChoices} 题
+                已答 {stats.answered} / {stats.count} 题
               </span>
-              <span className="font-semibold" style={{ color: 'var(--accent-celadon)' }}>
-                单选得分：{stats.earnedScore} / {stats.maxChoiceScore} 分
-              </span>
+              {stats.totalChoices > 0 && (!isRandom || submitted) && <strong style={{color:'var(--accent-celadon)'}}>
+                单选答对 {stats.correctChoices}/{stats.totalChoices} · 得 {stats.earnedScore}/{stats.maxChoiceScore} 分
+              </strong>}
             </div>
           </div>
 
@@ -574,6 +613,9 @@ export function ExamView({ selectedPaperId, onSelectPaper }: ExamViewProps) {
               </div>
             </section>
           ))}
+          {isRandom && (submitted
+            ? <button className="exam-primary" onClick={() => onSelectPaper(null)}>返回题库，再抽一组</button>
+            : <button className="exam-primary" onClick={submit}>交卷并查看答案解析</button>)}
         </div>
       </div>
 
