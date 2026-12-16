@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   BookMarked,
   BookOpenText,
@@ -6,14 +6,19 @@ import {
   ChevronLeft,
   ChevronRight,
   ClipboardList,
+  Compass,
+  GraduationCap,
   Languages,
+  Layers,
   Search,
   Sparkles,
 } from 'lucide-react';
+import type { SubjectMode } from '../types/zhongji';
 import { useAndroidSafeScroll } from '../hooks/useAndroidSafeScroll';
 
 interface OnboardingGuideProps {
   open: boolean;
+  subject: SubjectMode;
   onFinish: () => void;
 }
 
@@ -26,14 +31,21 @@ interface GuideStep {
   tips: string[];
 }
 
-export function OnboardingGuide({ open, onFinish }: OnboardingGuideProps) {
+export function OnboardingGuide({ open, subject, onFinish }: OnboardingGuideProps) {
   const [stepIdx, setStepIdx] = useState(0);
   const scrollRef = useRef<HTMLDivElement | null>(null);
-  const scrollCtl = useAndroidSafeScroll(scrollRef, [open, stepIdx]);
+  const scrollCtl = useAndroidSafeScroll(scrollRef, [open, subject, stepIdx]);
+
+  useEffect(() => {
+    if (open) {
+      setStepIdx(0);
+      scrollRef.current?.scrollTo({ top: 0 });
+    }
+  }, [open, subject]);
 
   if (!open) return null;
 
-  const steps: GuideStep[] = [
+  const yiguwenSteps: GuideStep[] = [
     {
       badge: '第一步 · 精读与全字注音',
       title: '八篇经典 · 简繁切换 · 全文注音',
@@ -279,9 +291,9 @@ export function OnboardingGuide({ open, onFinish }: OnboardingGuideProps) {
       ],
     },
     {
-      badge: '第六步 · 搜索、主题与更新',
-      title: '简繁拼音检索 · 护眼与版本更新',
-      subtitle: '核心学习全程离线，支持按需检查 GitHub 最新版本',
+      badge: '第六步 · 篇章导图、检索与备份',
+      title: '导图复习 · 护眼主题 · 本机备份',
+      subtitle: '核心学习全程离线，支持导出本机备份与按需检测新版本',
       icon: Search,
       demo: (
         <div
@@ -303,23 +315,224 @@ export function OnboardingGuide({ open, onFinish }: OnboardingGuideProps) {
             </div>
           </div>
           <p className="text-xs leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
-            搜索页支持简繁互通与无声调拼音查重点词（如输入 ruoling 查“弱龄”）；联网时可自动或在「阅读设置」中手动检测 GitHub 新版本，支持跳过本次更新。
+            目录页内置 8 篇课文思维导图、字词卡与译句默写复习；搜索页支持简繁互通与无声调拼音查词；顶部卡片可一键切往《中医基础理论》板块。
           </p>
         </div>
       ),
       tips: [
-        '所有课文、译注、搜索、试卷与错题本均内置本地，无网络环境也可完整学习。',
-        '随时可在右上角「阅读设置」中切换主题字号、检查更新或重新打开本引导教程。',
+        '所有课文、译注、导图、试卷与错题本均内置本地，无网络环境也可完整学习。',
+        '在目录篇章复习页可导出本机 JSON 学习备份；随时可在设置中重看本教程或检测新版本。',
       ],
     },
-    {badge:'第七步 · 双学科复习',title:'读一段，合上答案再回想',subtitle:'在顶部切换医古文与中医基础理论',icon:BookOpenText,
-demo:<p>医古文目录里可按篇复习字词、今译和生词本。中基通关页提供思维导图、冲刺计划与章节分析。</p>,
-tips:['背完一张后选择掌握程度，下一轮优先复习到期卡片。','试卷可对照参考答案自评。限时模考离开后继续计时。','定期从复习页导出学习备份，换机时再导入。']},
   ];
 
-  const current = steps[stepIdx];
+  const zhongjiSteps: GuideStep[] = [
+    {
+      badge: '第一步 · 10 关通关与冲刺计划',
+      title: '绪论至第九章 · 零基础按关速通',
+      subtitle: '紧扣校内教材与按章测试体系，每天按进度推 1～2 关',
+      icon: GraduationCap,
+      demo: (
+        <div
+          className="rounded-2xl p-4 space-y-3 text-left text-xs font-sans"
+          style={{
+            backgroundColor: 'var(--bg-surface)',
+            border: '1px solid var(--border-subtle)',
+          }}
+        >
+          <div className="grid grid-cols-2 gap-2">
+            <div
+              className="rounded-xl p-2.5"
+              style={{
+                backgroundColor: 'var(--bg-elevated)',
+                border: '1px solid var(--border-subtle)',
+              }}
+            >
+              <div className="font-serif font-bold text-sm">医古文精读</div>
+              <div className="text-[11px] mt-0.5" style={{ color: 'var(--text-muted)' }}>
+                顶部随时一键切回
+              </div>
+            </div>
+            <div
+              className="rounded-xl p-2.5"
+              style={{
+                backgroundColor: 'var(--accent-celadon-soft)',
+                border: '1.5px solid var(--accent-celadon)',
+              }}
+            >
+              <div
+                className="font-serif font-bold text-sm"
+                style={{ color: 'var(--accent-celadon)' }}
+              >
+                中医基础理论
+              </div>
+              <div className="text-[11px] mt-0.5" style={{ color: 'var(--text-secondary)' }}>
+                10 关带学 · 120 选择 · 40 填空
+              </div>
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-2 text-center">
+            <div
+              className="rounded-xl p-2"
+              style={{ backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border-subtle)' }}
+            >
+              <div className="font-bold" style={{ color: 'var(--accent-cinnabar)' }}>考前冲刺计划</div>
+              <div className="text-[10px] mt-0.5" style={{ color: 'var(--text-muted)' }}>3/7/14/30 天倒计时</div>
+            </div>
+            <div
+              className="rounded-xl p-2"
+              style={{ backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border-subtle)' }}
+            >
+              <div className="font-bold" style={{ color: 'var(--accent-celadon)' }}>薄弱章节分析</div>
+              <div className="text-[10px] mt-0.5" style={{ color: 'var(--text-muted)' }}>自动统计各章掌握度</div>
+            </div>
+          </div>
+        </div>
+      ),
+      tips: [
+        '在「通关」主页按顺序点击关卡，每关均含核心精讲、速记口诀、考场提醒与挖空背诵。',
+        '打开「冲刺与分析」可设定考试日期，自动生成每日复习任务与预计用时。',
+      ],
+    },
+    {
+      badge: '第二步 · 思维导图与挖空背诵',
+      title: '先看脉络骨架 · 再遮关键词回想',
+      subtitle: '树状交互思维导图 + 一键遮挡关键词 + 默写回想核对',
+      icon: Compass,
+      demo: (
+        <div
+          className="rounded-2xl p-4 space-y-2.5 text-left text-xs font-sans"
+          style={{
+            backgroundColor: 'var(--bg-surface)',
+            border: '1px solid var(--border-subtle)',
+          }}
+        >
+          <div
+            className="rounded-xl p-3 space-y-2"
+            style={{ backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border-subtle)' }}
+          >
+            <div className="font-serif font-bold text-sm" style={{ color: 'var(--accent-celadon)' }}>
+              第二章 · 藏象（思维导图）
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              <span
+                className="px-2 py-0.5 rounded font-medium"
+                style={{ backgroundColor: 'var(--accent-celadon-soft)', color: 'var(--accent-celadon)' }}
+              >
+                藏而不泻
+              </span>
+              <span
+                className="px-2 py-0.5 rounded font-medium"
+                style={{ backgroundColor: 'var(--accent-celadon)', color: '#FAF7F0' }}
+              >
+                点击揭晓回想 2
+              </span>
+              <span
+                className="px-2 py-0.5 rounded font-medium"
+                style={{ backgroundColor: 'var(--accent-cinnabar-soft)', color: 'var(--accent-cinnabar)' }}
+              >
+                定位到精讲 →
+              </span>
+            </div>
+          </div>
+          <p className="leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
+            在「通关」页打开思维导图，可逐层展开各章分支；开启「遮住关键词」后点击节点逐项回想，也可一键跳到对应考点精讲做默写核对。
+          </p>
+        </div>
+      ),
+      tips: [
+        '进入具体关卡后点右上角「挖空背诵」，正文重点词会变为可点击揭晓的遮罩。',
+        '每个核心考点均配有回想提问与默写自测框，合上答案试着复述效果最好。',
+      ],
+    },
+    {
+      badge: '第三步 · 间隔闪卡与速查经脉图',
+      title: '50 张大题闪卡 · 速查表与流注图',
+      subtitle: '名词解释/简答/论述按艾宾浩斯间隔到期提醒，易混表随时查',
+      icon: Layers,
+      demo: (
+        <div
+          className="rounded-2xl p-4 space-y-2.5 text-left text-xs font-sans"
+          style={{
+            backgroundColor: 'var(--bg-surface)',
+            border: '1px solid var(--border-subtle)',
+          }}
+        >
+          <div className="grid grid-cols-2 gap-2">
+            <div
+              className="rounded-xl p-2.5 space-y-1"
+              style={{ backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border-subtle)' }}
+            >
+              <div className="font-semibold" style={{ color: 'var(--accent-cinnabar)' }}>
+                50 张大题闪卡
+              </div>
+              <p className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
+                先默写再翻面，五档自评分别在 10 分钟 / 3 小时 / 1 天 / 3 天 / 7 天后到期重背。
+              </p>
+            </div>
+            <div
+              className="rounded-xl p-2.5 space-y-1"
+              style={{ backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border-subtle)' }}
+            >
+              <div className="font-semibold" style={{ color: 'var(--accent-celadon)' }}>
+                6 张速查表 + 流注图
+              </div>
+              <p className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
+                五行五脏六腑经络六淫速查、可点按十二经流注图与 32 组配对练。
+              </p>
+            </div>
+          </div>
+        </div>
+      ),
+      tips: [
+        '在「闪卡」页可按章节、题型（名词解释 / 简答题 / 论述要点）筛选，并开启「仅背未会」。',
+        '在「速查」页可横向对比易混治法与脏腑特性，切到「配对练习」还能刷连击巩固。',
+      ],
+    },
+    {
+      badge: '第四步 · 模考刷题、搜索与备份',
+      title: '40/100 分限时模考 · 全库搜 · 本机备份',
+      subtitle: '覆盖选择、填空、原卷与自定义综合卷，错题自动汇总',
+      icon: ClipboardList,
+      demo: (
+        <div
+          className="rounded-2xl p-4 space-y-2.5 text-left text-xs font-sans"
+          style={{
+            backgroundColor: 'var(--bg-surface)',
+            border: '1px solid var(--border-subtle)',
+          }}
+        >
+          <div className="grid grid-cols-3 gap-2 text-center">
+            <div className="rounded-xl p-2" style={{ backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border-subtle)' }}>
+              <div className="font-bold text-sm" style={{ color: 'var(--accent-celadon)' }}>120 + 40</div>
+              <div className="text-[10px] mt-0.5" style={{ color: 'var(--text-muted)' }}>选择 + 填空</div>
+            </div>
+            <div className="rounded-xl p-2" style={{ backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border-subtle)' }}>
+              <div className="font-bold text-sm" style={{ color: 'var(--accent-cinnabar)' }}>10 套原卷</div>
+              <div className="text-[10px] mt-0.5" style={{ color: 'var(--text-muted)' }}>40 分限时测</div>
+            </div>
+            <div className="rounded-xl p-2" style={{ backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border-subtle)' }}>
+              <div className="font-bold text-sm" style={{ color: 'var(--text-primary)' }}>100 分卷</div>
+              <div className="text-[10px] mt-0.5" style={{ color: 'var(--text-muted)' }}>自定义综合考</div>
+            </div>
+          </div>
+          <p className="leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
+            限时考试切页或锁屏会自动保留草稿并按截止时间锁卷；交卷后客观自动判分、主观对照采分点自评，低分与错题自动收入中基错题本。
+          </p>
+        </div>
+      ),
+      tips: [
+        '通关页顶部支持全库离线搜索，输入任意术语直达考点、闪卡、速查表或真题。',
+        '可在通关页打开「学习备份与恢复」定期导出本机 JSON 备份；随时可在设置中重看本教程。',
+      ],
+    },
+  ];
+
+  const steps = subject === 'zhongji' ? zhongjiSteps : yiguwenSteps;
+  const safeIdx = Math.min(stepIdx, steps.length - 1);
+  const current = steps[safeIdx];
   const Icon = current.icon;
-  const isLast = stepIdx === steps.length - 1;
+  const isLast = safeIdx === steps.length - 1;
 
   const goStep = (next: number) => {
     setStepIdx(next);
@@ -349,9 +562,11 @@ tips:['背完一张后选择掌握程度，下一轮优先复习到期卡片。'
               alt="中医大学习"
               className="w-6 h-6 rounded object-cover"
             />
-            <span className="font-serif font-bold text-sm tracking-wide">使用引导</span>
+            <span className="font-serif font-bold text-sm tracking-wide">
+              {subject === 'zhongji' ? '中基使用引导' : '医古文使用引导'}
+            </span>
             <span className="text-xs" style={{ color: 'var(--text-muted)' }}>
-              {stepIdx + 1} / {steps.length}
+              {safeIdx + 1} / {steps.length}
             </span>
           </div>
 
@@ -430,9 +645,9 @@ tips:['背完一张后选择掌握程度，下一轮优先复习到期卡片。'
                 aria-label={`第 ${i + 1} 步`}
                 className="h-2 rounded-full transition-all"
                 style={{
-                  width: i === stepIdx ? '22px' : '8px',
+                  width: i === safeIdx ? '22px' : '8px',
                   backgroundColor:
-                    i === stepIdx ? 'var(--accent-cinnabar)' : 'var(--border-subtle)',
+                    i === safeIdx ? 'var(--accent-cinnabar)' : 'var(--border-subtle)',
                 }}
               />
             ))}
@@ -465,10 +680,10 @@ tips:['背完一张后选择掌握程度，下一轮优先复习到期卡片。'
           )}
 
           <div className="flex items-center gap-3">
-            {stepIdx > 0 ? (
+            {safeIdx > 0 ? (
               <button
                 type="button"
-                onClick={() => goStep(stepIdx - 1)}
+                onClick={() => goStep(safeIdx - 1)}
                 className="h-11 px-4 rounded-xl text-sm font-medium inline-flex items-center gap-1 shrink-0"
                 style={{
                   backgroundColor: 'var(--bg-surface)',
@@ -485,14 +700,21 @@ tips:['背完一张后选择掌握程度，下一轮优先复习到期卡片。'
 
             <button
               type="button"
-              onClick={() => (isLast ? onFinish() : goStep(stepIdx + 1))}
+              onClick={() => (isLast ? onFinish() : goStep(safeIdx + 1))}
               className="flex-1 h-11 rounded-xl text-sm font-semibold inline-flex items-center justify-center gap-1"
               style={{
-                backgroundColor: 'var(--accent-cinnabar)',
+                backgroundColor:
+                  subject === 'zhongji' ? 'var(--accent-celadon)' : 'var(--accent-cinnabar)',
                 color: '#FAF7F0',
               }}
             >
-              <span>{isLast ? '开始精读《医古文》' : '下一步'}</span>
+              <span>
+                {isLast
+                  ? subject === 'zhongji'
+                    ? '开始学习《中基》'
+                    : '开始精读《医古文》'
+                  : '下一步'}
+              </span>
               {!isLast && <ChevronRight className="w-4 h-4" />}
             </button>
           </div>

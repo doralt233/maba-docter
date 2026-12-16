@@ -5,18 +5,21 @@ const SETTINGS_KEY = 'yiguwen_reader_settings_v1';
 const PROGRESS_KEY = 'yiguwen_reader_progress_v1';
 const VOCAB_KEY = 'yiguwen_reader_vocab_v1';
 const ONBOARDING_KEY = 'yiguwen_onboarding_done_v1';
+const ZHONGJI_ONBOARDING_KEY = 'yiguwen_zj_onboarding_done_v1';
 
-export function hasSeenOnboarding(): boolean {
+export function hasSeenOnboarding(subject: 'yiguwen' | 'zhongji' = 'yiguwen'): boolean {
   try {
-    return localStorage.getItem(ONBOARDING_KEY) === '1';
+    const key = subject === 'zhongji' ? ZHONGJI_ONBOARDING_KEY : ONBOARDING_KEY;
+    return localStorage.getItem(key) === '1';
   } catch {
     return false;
   }
 }
 
-export function markOnboardingSeen(): void {
+export function markOnboardingSeen(subject: 'yiguwen' | 'zhongji' = 'yiguwen'): void {
   try {
-    localStorage.setItem(ONBOARDING_KEY, '1');
+    const key = subject === 'zhongji' ? ZHONGJI_ONBOARDING_KEY : ONBOARDING_KEY;
+    localStorage.setItem(key, '1');
   } catch {
     // ignore
   }

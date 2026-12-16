@@ -73,16 +73,18 @@ export default function App() {
       return true;
     }
   });
-  const [showOnboarding, setShowOnboarding] = useState(() => {
-    // 如果已跳过开屏且未看过首次引导，则直接展示引导
+  const [subject, setSubject] = useState<SubjectMode>(() => loadActiveSubject());
+  const [onboardingSubject, setOnboardingSubject] = useState<SubjectMode | null>(() => {
+    // 如果已跳过开屏且当前学科未看过首次引导，则直接展示该学科专属引导
     try {
       const splashAlreadySeen = sessionStorage.getItem('yiguwen_splash_seen') === '1';
-      return splashAlreadySeen && !hasSeenOnboarding();
+      const active = loadActiveSubject();
+      return splashAlreadySeen && !hasSeenOnboarding(active) ? active : null;
     } catch {
-      return false;
+      return null;
     }
   });
-  const [subject, setSubject] = useState<SubjectMode>(() => loadActiveSubject());
+  const showOnboarding = onboardingSubject !== null;
   const [zhongjiTab, setZhongjiTab] = useState<ZhongjiTab>('roadmap');
   const [zhongjiChapterId, setZhongjiChapterId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<ActiveTab>('reader');
@@ -262,6 +264,9 @@ export default function App() {
     setSubject(next);
     saveActiveSubject(next);
     setTapSelect(false);
+    if (!hasSeenOnboarding(next)) {
+      setOnboardingSubject(next);
+    }
   }, []);
 
   // 启动完成（开屏与首次引导结束后）自动静默检测新版本（6小时冷却，已跳过版本不再提示）
@@ -335,15 +340,17 @@ export default function App() {
     } catch {
       // ignore
     }
-    if (!hasSeenOnboarding()) {
-      setShowOnboarding(true);
+    if (!hasSeenOnboarding(subject)) {
+      setOnboardingSubject(subject);
     }
-  }, []);
+  }, [subject]);
 
   const handleFinishOnboarding = useCallback(() => {
-    markOnboardingSeen();
-    setShowOnboarding(false);
-  }, []);
+    if (onboardingSubject) {
+      markOnboardingSeen(onboardingSubject);
+    }
+    setOnboardingSubject(null);
+  }, [onboardingSubject]);
 
   const handleRequestTranslate = useCallback(
     (selection: RawSelectionContext) => {
@@ -566,7 +573,7 @@ export default function App() {
         onCheckUpdate={() => void handleManualCheckUpdate()}
         onClearSkippedVersion={handleClearSkippedVersion}
         onUpdate={updateSettings}
-        onReplayOnboarding={() => setShowOnboarding(true)}
+        onReplayOnboarding={() => setOnboardingSubject(subject)}
         onClose={() => setSettingsOpen(false)}
       />
 
@@ -577,7 +584,11 @@ export default function App() {
         onDismiss={() => setUpdateModalRelease(null)}
       />
 
-      <OnboardingGuide open={showOnboarding} onFinish={handleFinishOnboarding} />
+      <OnboardingGuide
+        open={showOnboarding}
+        subject={onboardingSubject ?? subject}
+        onFinish={handleFinishOnboarding}
+      />
 
       {showSplash && <SplashScreen onFinish={handleSplashFinish} />}
 

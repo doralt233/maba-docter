@@ -1,9 +1,9 @@
 {
-  "version": "v1.1.0",
-  "name": "中医大学习 v1.1.0（更名升级 · 双学科备考与全新视觉）",
-  "publishedAt": "2026-12-16T13:15:00Z",
-  "htmlUrl": "https://github.com/doralt233/maba-docter/releases/tag/v1.1.0",
-  "apkUrl": "https://github.com/doralt233/maba-docter/releases/download/v1.1.0/maba-docter-v1.1.0.apk",
-  "apkName": "maba-docter-v1.1.0.apk",
-  "body": "正式更名「中医大学习」（仓库迁移至 maba-docter），换装全新应用图标与「医一时，务一世」渐入开屏；重磅新增《中医基础理论》10 关带学、双科思维导图、五档间隔复习、主观题默写自评、40 分按章限时卷与 100 分自定义综合卷、本机学习记录备份恢复及防限流静态更新检测通道。"
+  "version": "v1.1.1",
+  "name": "中医大学习 v1.1.1（补全中基板块使用引导）",
+  "publishedAt": "2026-12-16T13:35:00Z",
+  "htmlUrl": "https://github.com/doralt233/maba-docter/releases/tag/v1.1.1",
+  "apkUrl": "https://github.com/doralt233/maba-docter/releases/download/v1.1.1/maba-docter-v1.1.1.apk",
+  "apkName": "maba-docter-v1.1.1.apk",
+  "body": "双学科使用引导独立拆分：首次进入《中医基础理论》板块自动弹出 4 步专属图文引导（10 关通关与冲刺计划、思维导图与挖空背诵、50 张间隔闪卡与速查经脉图、40/100 分限时模考与本机备份），医古文板块保留 6 步独立精读引导，设置页可按当前板块随时重看。"
 }
