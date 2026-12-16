@@ -44,12 +44,18 @@ import { TocView } from './components/TocView';
 import { ExamView } from './components/ExamView';
 import { SearchView } from './components/SearchView';
 import { VocabView } from './components/VocabView';
+import './study.css';
+import { ZhongjiApp } from './components/ZhongjiApp';
+import type { SubjectMode, ZhongjiTab } from './types/zhongji';
+import { loadActiveSubject, saveActiveSubject } from './utils/zhongjiStorage';
 import {
   APP_VERSION,
   checkGithubUpdate,
   clearSkippedVersion,
   compareVersions,
   getSkippedVersion,
+  isAutoCheckDue,
+  markAutoCheckDone,
   setSkippedVersion as persistSkippedVersion,
   shouldPromptUpdate,
   type ReleaseInfo,
@@ -76,6 +82,9 @@ export default function App() {
       return false;
     }
   });
+  const [subject, setSubject] = useState<SubjectMode>(() => loadActiveSubject());
+  const [zhongjiTab, setZhongjiTab] = useState<ZhongjiTab>('roadmap');
+  const [zhongjiChapterId, setZhongjiChapterId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<ActiveTab>('reader');
   const [tapSelect, setTapSelect] = useState(false);
   useEffect(() => { if (activeTab !== 'reader') setTapSelect(false); }, [activeTab]);
@@ -249,13 +258,24 @@ export default function App() {
     setJumpTarget(null);
   }, []);
 
-  // 启动完成（开屏与首次引导结束后）自动静默检测 GitHub 最新版本；已跳过版本不再提示
+  const handleSwitchSubject = useCallback((next: SubjectMode) => {
+    setSubject(next);
+    saveActiveSubject(next);
+    setTapSelect(false);
+  }, []);
+
+  // 启动完成（开屏与首次引导结束后）自动静默检测新版本（6小时冷却，已跳过版本不再提示）
   useEffect(() => {
     if (showSplash || showOnboarding || autoCheckedRef.current) return;
     autoCheckedRef.current = true;
+    if (!isAutoCheckDue()) return;
     let cancelled = false;
     void checkGithubUpdate().then((res) => {
-      if (cancelled || res.status !== 'update_available') return;
+      if (cancelled) return;
+      if (res.status !== 'error') {
+        markAutoCheckDone();
+      }
+      if (res.status !== 'update_available') return;
       const skipped = getSkippedVersion();
       if (shouldPromptUpdate(res.release.version, APP_VERSION, skipped, 'auto')) {
         setUpdateModalWasSkipped(false);
@@ -371,17 +391,30 @@ export default function App() {
         setSettingsOpen(false);
         return;
       }
-      if (tapSelect) {
-        setTapSelect(false);
-        return;
-      }
-      if (activeTab === 'exams' && selectedExamPaperId) {
-        setSelectedExamPaperId(null);
-        return;
-      }
-      if (activeTab !== 'reader') {
-        setActiveTab('reader');
-        return;
+      const back = document.querySelector<HTMLElement>('[data-zback]');
+      if(back){back.click();return;}
+      if (subject === 'zhongji') {
+        if (zhongjiChapterId) {
+          setZhongjiChapterId(null);
+          return;
+        }
+        if (zhongjiTab !== 'roadmap') {
+          setZhongjiTab('roadmap');
+          return;
+        }
+      } else {
+        if (tapSelect) {
+          setTapSelect(false);
+          return;
+        }
+        if (activeTab === 'exams' && selectedExamPaperId) {
+          setSelectedExamPaperId(null);
+          return;
+        }
+        if (activeTab !== 'reader') {
+          setActiveTab('reader');
+          return;
+        }
       }
       const now = Date.now();
       if (now - lastBackPressRef.current < 2000) {
@@ -398,6 +431,9 @@ export default function App() {
     translationResult,
     selectedTerm,
     settingsOpen,
+    subject,
+    zhongjiChapterId,
+    zhongjiTab,
     tapSelect,
     activeTab,
     selectedExamPaperId,
@@ -406,78 +442,102 @@ export default function App() {
 
   return (
     <div className="relative h-full w-full flex flex-col overflow-hidden">
-      {activeTab === 'reader' && (
-        <TopBar
-          tapSelect={tapSelect}
-          onToggleSelect={() => setTapSelect(prev => !prev)}
-          article={currentArticle}
-          settings={settings}
-          onToggleScript={toggleScriptMode}
-          onTogglePinyin={() => updateSettings({ showPinyin: !settings.showPinyin })}
+      {subject === 'zhongji' ? (
+        <ZhongjiApp
+          activeTab={zhongjiTab}
+          activeChapterId={zhongjiChapterId}
+          onChangeTab={(tab) => {
+            setZhongjiTab(tab);
+            if (tab !== 'roadmap') setZhongjiChapterId(null);
+          }}
+          onSelectChapter={setZhongjiChapterId}
+          onSwitchSubject={handleSwitchSubject}
           onOpenSettings={() => setSettingsOpen(true)}
-          onOpenToc={() => setActiveTab('toc')}
         />
+      ) : (
+        <>
+          {activeTab === 'reader' && (
+            <TopBar
+              tapSelect={tapSelect}
+              onToggleSelect={() => setTapSelect(prev => !prev)}
+              article={currentArticle}
+              settings={settings}
+              onToggleScript={toggleScriptMode}
+              onTogglePinyin={() => updateSettings({ showPinyin: !settings.showPinyin })}
+              onOpenSettings={() => setSettingsOpen(true)}
+              onOpenToc={() => setActiveTab('toc')}
+            />
+          )}
+
+          <main className="flex-1 min-h-0 w-full flex flex-col overflow-hidden">
+            {activeTab === 'reader' && (
+              <ArticleReader
+                tapSelect={tapSelect}
+                onExitSelect={handleExitSelect}
+                article={currentArticle}
+                articles={ARTICLES}
+                settings={settings}
+                savedKeys={savedKeys}
+                jumpTarget={jumpTarget}
+                initialScrollTop={progress.scrollPositions[currentArticle.id] ?? 0}
+                onSelectSegment={handleSelectSegment}
+                onRequestTranslate={handleRequestTranslate}
+                onSelectArticle={handleSelectArticle}
+                onScrollSave={handleScrollSave}
+                onJumpConsumed={handleJumpConsumed}
+              />
+            )}
+
+            {activeTab === 'toc' && (
+              <TocView
+                articles={ARTICLES}
+                currentArticleId={currentArticle.id}
+                scriptMode={settings.scriptMode}
+                onSelectArticle={handleSelectArticle}
+                onSwitchSubject={handleSwitchSubject}
+                onOpenSettings={() => setSettingsOpen(true)}
+              />
+            )}
+
+            {activeTab === 'exams' && (
+              <ExamView
+                selectedPaperId={selectedExamPaperId}
+                onSelectPaper={setSelectedExamPaperId}
+                onSwitchSubject={handleSwitchSubject}
+                onOpenSettings={() => setSettingsOpen(true)}
+              />
+            )}
+
+            {activeTab === 'search' && (
+              <SearchView
+                articles={ARTICLES}
+                scriptMode={settings.scriptMode}
+                onJumpToHit={handleJumpToHit}
+                onSwitchSubject={handleSwitchSubject}
+                onOpenSettings={() => setSettingsOpen(true)}
+              />
+            )}
+
+            {activeTab === 'vocab' && (
+              <VocabView
+                items={vocab}
+                articles={ARTICLES}
+                scriptMode={settings.scriptMode}
+                onJumpToVocab={handleJumpToVocab}
+                onRemoveVocab={handleRemoveVocab}
+                onSwitchSubject={handleSwitchSubject}
+                onOpenSettings={() => setSettingsOpen(true)}
+              />
+            )}
+          </main>
+
+          <BottomNav
+            activeTab={activeTab}
+            vocabCount={vocab.length}
+            onChangeTab={(tab) => setActiveTab(tab)}
+          />
+        </>
       )}
-
-      <main className="flex-1 min-h-0 w-full flex flex-col overflow-hidden">
-        {activeTab === 'reader' && (
-          <ArticleReader
-            tapSelect={tapSelect}
-            onExitSelect={handleExitSelect}
-            article={currentArticle}
-            articles={ARTICLES}
-            settings={settings}
-            savedKeys={savedKeys}
-            jumpTarget={jumpTarget}
-            initialScrollTop={progress.scrollPositions[currentArticle.id] ?? 0}
-            onSelectSegment={handleSelectSegment}
-            onRequestTranslate={handleRequestTranslate}
-            onSelectArticle={handleSelectArticle}
-            onScrollSave={handleScrollSave}
-            onJumpConsumed={handleJumpConsumed}
-          />
-        )}
-
-        {activeTab === 'toc' && (
-          <TocView
-            articles={ARTICLES}
-            currentArticleId={currentArticle.id}
-            scriptMode={settings.scriptMode}
-            onSelectArticle={handleSelectArticle}
-          />
-        )}
-
-        {activeTab === 'exams' && (
-          <ExamView
-            selectedPaperId={selectedExamPaperId}
-            onSelectPaper={setSelectedExamPaperId}
-          />
-        )}
-
-        {activeTab === 'search' && (
-          <SearchView
-            articles={ARTICLES}
-            scriptMode={settings.scriptMode}
-            onJumpToHit={handleJumpToHit}
-          />
-        )}
-
-        {activeTab === 'vocab' && (
-          <VocabView
-            items={vocab}
-            articles={ARTICLES}
-            scriptMode={settings.scriptMode}
-            onJumpToVocab={handleJumpToVocab}
-            onRemoveVocab={handleRemoveVocab}
-          />
-        )}
-      </main>
-
-      <BottomNav
-        activeTab={activeTab}
-        vocabCount={vocab.length}
-        onChangeTab={(tab) => setActiveTab(tab)}
-      />
 
       <AnnotationSheet
         segment={selectedTerm?.segment ?? null}

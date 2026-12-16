@@ -2,7 +2,7 @@ import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
   appId: 'com.yiguwen.reader',
-  appName: '医古文精读',
+  appName: '中医大学习',
   webDir: 'dist',
   server: {
     androidScheme: 'https',

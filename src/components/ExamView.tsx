@@ -1,7 +1,10 @@
+import {RecallHints,ScoreButtons} from './SelfReview'
+import {read} from '../utils/study'
+
 import { RandomSetup } from './RandomSetup';
 import { WrongBookView } from './WrongBookView';
 import {
-  RANDOM_ID,
+  bank, sample, RANDOM_ID,
   WRONG_BOOK_ID,
   collectWrongChoices,
   loadSession,
@@ -33,11 +36,15 @@ import {
 } from 'lucide-react';
 import { EXAM_PAPERS } from '../data/exams';
 import type { ExamPaper, ExamQuestion } from '../types/exam';
+import type { SubjectMode } from '../types/zhongji';
 import { ScrollPager } from './ScrollPager';
+import { SubjectSwitcher } from './SubjectSwitcher';
 
 interface ExamViewProps {
   selectedPaperId: string | null;
   onSelectPaper: (paperId: string | null) => void;
+  onSwitchSubject: (next: SubjectMode) => void;
+  onOpenSettings: () => void;
 }
 
 type AnswerRecord = Record<string, Record<string, string>>;
@@ -65,7 +72,12 @@ function loadExamAnswers(): AnswerRecord {
   }
 }
 
-export function ExamView({ selectedPaperId, onSelectPaper }: ExamViewProps) {
+export function ExamView({
+  selectedPaperId,
+  onSelectPaper,
+  onSwitchSubject,
+  onOpenSettings,
+}: ExamViewProps) {
   const [allAnswers, setAllAnswers] = useState<AnswerRecord>(() => loadExamAnswers());
   const [revealedIds, setRevealedIds] = useState<Record<string, boolean>>({});
   const [revealAll, setRevealAll] = useState(false);
@@ -73,6 +85,8 @@ export function ExamView({ selectedPaperId, onSelectPaper }: ExamViewProps) {
   const listScrollRef = useRef<HTMLDivElement | null>(null);
   const paperScrollRef = useRef<HTMLDivElement | null>(null);
 
+  const [ratings,rate]=useState<AnswerRecord>(()=>read('yiguwen_self_scores_v1',{}))
+  useEffect(()=>{try{localStorage.setItem('yiguwen_self_scores_v1',JSON.stringify(ratings))}catch{setStorageError(true)}},[ratings])
   const [session, setSession] = useState(loadSession);
   const [wrongBook, setWrongBook] = useState<WrongBookEntry[]>(() => loadWrongBook());
   const wrongBookRef = useRef<WrongBookEntry[]>(wrongBook);
@@ -102,6 +116,7 @@ export function ExamView({ selectedPaperId, onSelectPaper }: ExamViewProps) {
   };
 
   const updateSession = (next: Session) => {
+    if(next!==session&&!next.submitted&&!Object.keys(next.answers).length)rate(prev=>({...prev,random:{}}))
     setSession(next);
     if (!saveSession(next)) setStorageError(true);
   };
@@ -172,6 +187,7 @@ export function ExamView({ selectedPaperId, onSelectPaper }: ExamViewProps) {
   };
 
   const answerQuestion = (paperId: string, questionId: string, value: string) => {
+    if(ratings[paperId]?.[questionId]!==undefined)rate(prev=>{const row={...prev[paperId]};delete row[questionId];return {...prev,[paperId]:row}})
     if (isRandom) {
       if (session && !submitted) updateSession({...session, answers: {...session.answers, [questionId]: value}});
       return;
@@ -201,6 +217,7 @@ export function ExamView({ selectedPaperId, onSelectPaper }: ExamViewProps) {
 
   const handleResetPaper = (paperId: string) => {
     if (!window.confirm('清空本卷作答并重新开始？')) return;
+    rate(prev=>({...prev,[paperId]:{}}))
     if (isRandom && session) {
       updateSession({...session, answers: {}, submitted: false});
       setAutoAddedNotice(null);
@@ -251,6 +268,12 @@ export function ExamView({ selectedPaperId, onSelectPaper }: ExamViewProps) {
         style={{ WebkitOverflowScrolling: 'touch', overscrollBehaviorY: 'contain' }}
       >
         <div className="max-w-2xl mx-auto">
+          <SubjectSwitcher
+            subject="yiguwen"
+            onChange={onSwitchSubject}
+            onOpenSettings={onOpenSettings}
+          />
+
           <header className="mb-5">
             <div className="flex items-center gap-2 mb-1">
               <ClipboardList className="w-5 h-5" style={{ color: 'var(--accent-cinnabar)' }} />
@@ -261,6 +284,14 @@ export function ExamView({ selectedPaperId, onSelectPaper }: ExamViewProps) {
             </p>
           </header>
           {warning}
+          <div className="study mb-4"><details className="panel"><summary>按篇分析与错题回练</summary>
+          <small>按固定卷已答选择题及已自评主观题统计，点击篇名练习本篇。</small>
+          {[...new Set(bank.map(x=>x.q.sourceTag))].map(tag=>{
+            const pool=bank.filter(x=>x.q.sourceTag===tag)
+            const graded=pool.flatMap(({q,paperId})=>q.options?(allAnswers[paperId]?.[q.id]?[allAnswers[paperId][q.id]===q.answer]:[]):ratings[paperId]?.[q.id]!==undefined?[Number(ratings[paperId][q.id])>=q.score*.8]:[])
+            return <button className="wide" key={tag} onClick={()=>{if(session&&!confirm('用本篇练习替换上次随机测试？固定卷和错题本会保留。'))return;updateSession({ids:sample(pool,Math.min(15,pool.length)),answers:{},submitted:false});onSelectPaper(RANDOM_ID)}}>{tag} · 达标 {graded.filter(Boolean).length}/{graded.length} · 共 {pool.length} 题</button>
+          })}
+          <button className="primary wide" onClick={()=>onSelectPaper(WRONG_BOOK_ID)}>回练错题 · {wrongBook.length}</button></details></div>
           {/* 错题本快捷入口卡片 */}
           <button
             type="button"
@@ -296,7 +327,7 @@ export function ExamView({ selectedPaperId, onSelectPaper }: ExamViewProps) {
                 <p className="text-xs mt-1 leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
                   {wrongBook.length > 0
                     ? `自动收录 ${wrongBook.filter((e) => e.source === 'auto').length} 题 · 手动添加 ${wrongBook.filter((e) => e.source === 'manual').length} 题 · 点击复习重做`
-                    : '做错的单选题自动收录，也支持手动添加与移除'}
+                    : '单选答错或主观自评不足八成自动收录，也可手动添加与移除'}
                 </p>
               </div>
             </div>
@@ -419,6 +450,10 @@ export function ExamView({ selectedPaperId, onSelectPaper }: ExamViewProps) {
   // ===== 单套试卷作答与解析页 =====
   const paperAnswers = (isRandom ? session?.answers : allAnswers[activePaper.id]) ?? {};
   const stats = statsFor(activePaper, paperAnswers);
+  const row=ratings[activePaper.id]??{}
+  const subjects=activePaper.sections.flatMap(s=>s.questions.filter(q=>!q.options))
+  const earned=subjects.reduce((n,q)=>n+Number(row[q.id]??0),0)
+  const graded=subjects.filter(q=>row[q.id]!==undefined).length
 
   const submit = () => {
     if (!session || submitted) return;
@@ -658,6 +693,12 @@ export function ExamView({ selectedPaperId, onSelectPaper }: ExamViewProps) {
                 考点解析：
               </span>
               {q.analysis}
+              {!isChoice&&<>
+              {sectionType==='punctuation'?<p>重点核对停顿位置、引语边界和句意，合理的不同断法均可。</p>:<RecallHints points={[q.answer]} keywords={Array.from(q.analysis.matchAll(/“([^”]{1,8})”/g),x=>x[1]).filter(k=>q.answer.includes(k)).slice(0,6)} value={picked??''}/>}
+              <ScoreButtons max={q.score} score={row[q.id]===undefined?undefined:Number(row[q.id])} onChange={n=>{
+               if(n<.8*q.score&&(row[q.id]===undefined||Number(row[q.id])>=.8*q.score)&&!wrongBookIds.has(q.id))updateWrongBook(old=>recordWrongQuestion(old,q.id,picked))
+               rate(prev=>({...prev,[activePaper.id]:{...prev[activePaper.id],[q.id]:String(n)}}))
+              }}/><small>不足八成自动收入错题本，掌握后可手动移出。</small></>}
             </div>
           </div>
         )}
@@ -773,7 +814,7 @@ export function ExamView({ selectedPaperId, onSelectPaper }: ExamViewProps) {
             )}
             <p className="text-xs leading-relaxed">
               {isRandom ? submitted ? '已交卷，答案和解析在各题下方。' : '交卷前可修改，交卷后统一显示答案。' : '可逐题查看解析，或点击上方全显答案。'}
-              {stats.count > stats.totalChoices && '主观题请对照答案自评。'}
+              {subjects.length>0&&(!isRandom||submitted)&&<span className="block mt-2">主观已评 {graded}/{subjects.length} · 自评 {earned} 分 · 当前合计 {earned+stats.earnedScore}/{activePaper.totalScore} 分</span>}
             </p>
             <div
               className="pt-2.5 flex items-center justify-between text-xs"

@@ -126,25 +126,125 @@ try {
     APP_VERSION,
     compareVersions,
     normalizeVersion,
+    parseStaticManifest,
     shouldPromptUpdate,
   } = await load('utils/updateChecker')
-  assert.equal(APP_VERSION, 'v1.0.7')
-  assert.equal(normalizeVersion('1.0.8'), 'v1.0.8')
+  assert.equal(APP_VERSION, 'v1.1.0')
+  assert.equal(normalizeVersion('1.0.9'), 'v1.0.9')
   assert.equal(normalizeVersion('V1.2.0'), 'v1.2.0')
-  assert.equal(compareVersions('v1.0.8', 'v1.0.7'), 1)
+  assert.equal(compareVersions('v1.0.9', 'v1.0.8'), 1)
   assert.equal(compareVersions('v1.0.10', 'v1.0.9'), 1)
-  assert.equal(compareVersions('v1.0.7', '1.0.7'), 0)
-  assert.equal(compareVersions('v1.0.6', 'v1.0.7'), -1)
+  assert.equal(compareVersions('v1.0.8', '1.0.8'), 0)
+  assert.equal(compareVersions('v1.0.7', 'v1.0.8'), -1)
+  // 静态 version.json 解析校验
+  const parsedManifest = parseStaticManifest({
+    version: '1.0.9',
+    name: '测试版',
+    body: '更新日志',
+    apkUrl: 'https://example.com/app.apk',
+  })
+  assert.equal(parsedManifest?.version, 'v1.0.9')
+  assert.equal(parsedManifest?.apkUrl, 'https://example.com/app.apk')
+  assert.equal(parseStaticManifest({}), null)
   // 自动检测：跳过某版本后不再提示，出现更高版本重新提示
-  assert.equal(shouldPromptUpdate('v1.0.8', 'v1.0.7', null, 'auto'), true)
-  assert.equal(shouldPromptUpdate('v1.0.8', 'v1.0.7', 'v1.0.8', 'auto'), false)
-  assert.equal(shouldPromptUpdate('v1.0.9', 'v1.0.7', 'v1.0.8', 'auto'), true)
-  assert.equal(shouldPromptUpdate('v1.0.7', 'v1.0.7', null, 'auto'), false)
+  assert.equal(shouldPromptUpdate('v1.0.9', 'v1.0.8', null, 'auto'), true)
+  assert.equal(shouldPromptUpdate('v1.0.9', 'v1.0.8', 'v1.0.9', 'auto'), false)
+  assert.equal(shouldPromptUpdate('v1.0.10', 'v1.0.8', 'v1.0.9', 'auto'), true)
+  assert.equal(shouldPromptUpdate('v1.0.8', 'v1.0.8', null, 'auto'), false)
   // 手动检测：即使曾跳过仍展示新版本供用户决定
-  assert.equal(shouldPromptUpdate('v1.0.8', 'v1.0.7', 'v1.0.8', 'manual'), true)
-  assert.equal(shouldPromptUpdate('v1.0.7', 'v1.0.7', null, 'manual'), false)
+  assert.equal(shouldPromptUpdate('v1.0.9', 'v1.0.8', 'v1.0.9', 'manual'), true)
+  assert.equal(shouldPromptUpdate('v1.0.8', 'v1.0.8', null, 'manual'), false)
 
-  console.log('11 套卷及广西题库、305 题、原文对照、随机抽题、计分、错题本与更新检测检查通过')
+  // 中基备考题库与知识库校验
+  const {
+    ZHONGJI_CHAPTERS,
+    ZHONGJI_FLASHCARDS,
+    ZHONGJI_QUICK_TABLES,
+    ZHONGJI_MATCH_PAIRS,
+    ZHONGJI_QUIZ_QUESTIONS,
+    ZHONGJI_FILL_BLANKS,
+    ZHONGJI_MOCK_PAPERS,
+  } = await load('data/zhongji/index')
+  const { searchZhongjiAll, checkFillBlankAnswer } = await load('utils/zhongjiSearch')
+  const {
+    bumpZhongjiDailyStat,
+    computeDaysUntilExam,
+    computeStudyStreak,
+    recordZhongjiMockResult,
+  } = await load('utils/zhongjiStorage')
+
+  assert.equal(ZHONGJI_CHAPTERS.length, 10)
+  assert.equal(ZHONGJI_FLASHCARDS.length, 50)
+  assert.equal(ZHONGJI_QUICK_TABLES.length, 6)
+  assert.equal(ZHONGJI_MATCH_PAIRS.length, 32)
+  assert.equal(ZHONGJI_QUIZ_QUESTIONS.length, 120)
+  assert.equal(ZHONGJI_FILL_BLANKS.length, 40)
+  assert.equal(ZHONGJI_MOCK_PAPERS.length, 10)
+  assert.equal(new Set(ZHONGJI_QUIZ_QUESTIONS.map(q => q.id)).size, 120)
+  assert.equal(new Set(ZHONGJI_FILL_BLANKS.map(f => f.id)).size, 40)
+  for (const fc of ZHONGJI_FLASHCARDS) {
+    assert(ZHONGJI_CHAPTERS.some(c => c.id === fc.chapterId), fc.id)
+    assert(fc.question.trim() && fc.answer.trim() && fc.keywords.length > 0, fc.id)
+  }
+  const qById = new Map(ZHONGJI_QUIZ_QUESTIONS.map(q => [q.id, q]))
+  const fById = new Map(ZHONGJI_FILL_BLANKS.map(f => [f.id, f]))
+  for (const q of ZHONGJI_QUIZ_QUESTIONS) {
+    assert(ZHONGJI_CHAPTERS.some(c => c.id === q.chapterId), q.id)
+    assert(q.stem.trim() && q.answer.trim() && q.analysis.trim(), q.id)
+    for (const ch of q.answer) {
+      assert(q.options.some(o => o.key === ch), q.id + ' answer ' + ch)
+    }
+  }
+  for (const fb of ZHONGJI_FILL_BLANKS) {
+    assert(ZHONGJI_CHAPTERS.some(c => c.id === fb.chapterId), fb.id)
+    assert(checkFillBlankAnswer(fb, fb.answer), fb.id)
+  }
+  // 校验 10 套 40 分模拟卷分值构成：单选 6*1 + 多选 3*2 + 填空 4*1 + 主观 24 = 40
+  for (const paper of ZHONGJI_MOCK_PAPERS) {
+    assert.equal(paper.singleIds.length, 6, paper.id)
+    assert.equal(paper.multiIds.length, 3, paper.id)
+    assert.equal(paper.fillIds.length, 4, paper.id)
+    for (const id of [...paper.singleIds, ...paper.multiIds]) assert(qById.has(id), id)
+    for (const id of paper.fillIds) assert(fById.has(id), id)
+    const subjTotal = paper.subjectives.reduce((sum, s) => sum + s.maxScore, 0)
+    assert.equal(6 + 6 + 4 + subjTotal, 40, paper.id)
+  }
+  // 全库搜索、倒计时、每日看板与模考记录校验
+  assert(searchZhongjiAll('壮水之主').length > 0)
+  assert(searchZhongjiAll('奇恒之腑').length > 0)
+  assert.equal(computeDaysUntilExam('2026-12-20', new Date(2026, 11, 16)), 4)
+  let daily = { days: {} }
+  daily = bumpZhongjiDailyStat(daily, 'cards', 3, '2026-12-15')
+  daily = bumpZhongjiDailyStat(daily, 'quizzes', 5, '2026-12-16')
+  assert.equal(computeStudyStreak(daily, new Date(2026, 11, 16)), 2)
+  let mockRecs = {}
+  mockRecs = recordZhongjiMockResult(mockRecs, 'mock-zj-ch0', 30)
+  mockRecs = recordZhongjiMockResult(mockRecs, 'mock-zj-ch0', 36)
+  assert.equal(mockRecs['mock-zj-ch0'].bestScore, 36)
+  assert.equal(mockRecs['mock-zj-ch0'].attempts, 2)
+
+  const {session, max, compose, standard, choices, correct, bank:studyBank} = await load('utils/study')
+  const {outlines} = await load('data/readingMap')
+  const {recall} = await load('data/zhongji/recall')
+  for(const a of ARTICLES)assert.equal(outlines[a.id].length,a.paragraphs.length,a.titleSc)
+  for(const ch of ZHONGJI_CHAPTERS)assert.equal(recall[ch.order].length,ch.points.length,ch.title)
+  assert.equal(new Set(studyBank.map(q=>q.id)).size,200)
+  const full=compose([],standard)
+  assert.equal(full.length,57)
+  assert.equal(new Set(full.map(q=>q.id)).size,57)
+  assert.equal(full.reduce((s,q)=>s+max(q),0),100)
+  assert(compose(['zj-ch2'],standard).every(q=>q.chapterId==='zj-ch2'))
+  const round=session('测验','random',choices,0,true)
+  round.values[choices[0].id]='A'
+  assert.deepEqual(session('测验','random',choices,0,true).values,{})
+  for(const q of choices){
+    const order=round.order[q.id]
+    assert.equal(order.split('').sort().join(''),q.options.map(o=>o.key).join(''))
+    assert(correct(q,order.split('').filter(k=>q.answer.includes(k)).sort().join('')))
+  }
+  assert.equal(choices.filter(q=>q.source==='校内资料改编').length,30)
+  assert(searchZhongjiAll('足少阴肾经').some(h=>h.kind==='table'))
+  console.log('医古文 305 题、中基 10 关/50 闪卡/6 表/32 配对/120 选择题/40 填空/10 套 40 分模考、全库搜索与静态更新检测全部通过')
 } finally {
   await server.close()
 }

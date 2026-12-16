@@ -1,9 +1,13 @@
-export const APP_VERSION = 'v1.0.7';
-export const GITHUB_REPO = 'doralt233/yiguwen-reader';
+export const APP_VERSION = 'v1.1.0';
+export const GITHUB_REPO = 'doralt233/maba-docter';
 export const GITHUB_RELEASES_URL = `https://github.com/${GITHUB_REPO}/releases`;
+export const GITHUB_RAW_VERSION_URL = `https://raw.githubusercontent.com/${GITHUB_REPO}/main/version.json`;
+export const GITHUB_CDN_VERSION_URL = `https://cdn.jsdelivr.net/gh/${GITHUB_REPO}@main/version.json`;
 export const GITHUB_LATEST_API_URL = `https://api.github.com/repos/${GITHUB_REPO}/releases/latest`;
 
 const SKIPPED_VERSION_KEY = 'yiguwen_skipped_update_version_v1';
+const LAST_AUTO_CHECK_KEY = 'yiguwen_last_auto_update_check_v1';
+const AUTO_CHECK_COOLDOWN_MS = 6 * 60 * 60 * 1000; // 自动检测 6 小时冷却
 
 export interface ReleaseInfo {
   version: string;
@@ -17,8 +21,8 @@ export interface ReleaseInfo {
 }
 
 export type UpdateCheckResult =
-  | { status: 'update_available'; release: ReleaseInfo }
-  | { status: 'up_to_date'; currentVersion: string; latestVersion: string }
+  | { status: 'update_available'; release: ReleaseInfo; source?: 'raw' | 'cdn' | 'api' }
+  | { status: 'up_to_date'; currentVersion: string; latestVersion: string; source?: 'raw' | 'cdn' | 'api' }
   | { status: 'error'; message: string };
 
 export function normalizeVersion(raw: string): string {
@@ -29,12 +33,10 @@ export function normalizeVersion(raw: string): string {
 
 function parseVersionParts(raw: string): number[] {
   const cleaned = raw.trim().replace(/^v/i, '').split(/[-+]/)[0] ?? '';
-  return cleaned
-    .split('.')
-    .map((part) => {
-      const n = Number.parseInt(part, 10);
-      return Number.isFinite(n) ? n : 0;
-    });
+  return cleaned.split('.').map((part) => {
+    const n = Number.parseInt(part, 10);
+    return Number.isFinite(n) ? n : 0;
+  });
 }
 
 /**
@@ -67,7 +69,7 @@ export function setSkippedVersion(version: string): void {
   try {
     localStorage.setItem(SKIPPED_VERSION_KEY, normalizeVersion(version));
   } catch {
-    // ignore storage errors
+    // ignore
   }
 }
 
@@ -75,16 +77,29 @@ export function clearSkippedVersion(): void {
   try {
     localStorage.removeItem(SKIPPED_VERSION_KEY);
   } catch {
-    // ignore storage errors
+    // ignore
   }
 }
 
-/**
- * 判断是否应当弹窗提示本次更新：
- * - 只有 latestVersion > currentVersion 才会提示
- * - 自动检测模式（auto）下，若用户已跳过该版本（或更高版本），则不再重复提示
- * - 手动检测模式（manual）下，即使此前跳过也会展示供用户决定
- */
+export function isAutoCheckDue(now = Date.now()): boolean {
+  try {
+    const raw = localStorage.getItem(LAST_AUTO_CHECK_KEY);
+    const last = raw ? Number(raw) : 0;
+    if (!Number.isFinite(last) || last <= 0) return true;
+    return now - last >= AUTO_CHECK_COOLDOWN_MS;
+  } catch {
+    return true;
+  }
+}
+
+export function markAutoCheckDone(now = Date.now()): void {
+  try {
+    localStorage.setItem(LAST_AUTO_CHECK_KEY, String(now));
+  } catch {
+    // ignore
+  }
+}
+
 export function shouldPromptUpdate(
   latestVersion: string,
   currentVersion: string,
@@ -98,6 +113,38 @@ export function shouldPromptUpdate(
     return false;
   }
   return true;
+}
+
+interface StaticManifestPayload {
+  version?: string;
+  name?: string;
+  body?: string;
+  htmlUrl?: string;
+  apkUrl?: string;
+  apkName?: string;
+  apkSizeBytes?: number;
+  publishedAt?: string;
+}
+
+export function parseStaticManifest(data: unknown): ReleaseInfo | null {
+  if (!data || typeof data !== 'object') return null;
+  const payload = data as StaticManifestPayload;
+  const rawVer = payload.version?.trim();
+  if (!rawVer) return null;
+  const version = normalizeVersion(rawVer);
+  return {
+    version,
+    name: payload.name?.trim() || `医古文精读 ${version}`,
+    body: payload.body?.trim() || '本次更新包含体验优化与问题修复，请前往发布页查看详情。',
+    htmlUrl: payload.htmlUrl?.trim() || `${GITHUB_RELEASES_URL}/tag/${version}`,
+    apkUrl: payload.apkUrl?.trim() || undefined,
+    apkName: payload.apkName?.trim() || undefined,
+    apkSizeBytes:
+      typeof payload.apkSizeBytes === 'number' && payload.apkSizeBytes > 0
+        ? payload.apkSizeBytes
+        : undefined,
+    publishedAt: payload.publishedAt?.trim() || undefined,
+  };
 }
 
 interface GithubAssetResponse {
@@ -115,74 +162,123 @@ interface GithubReleaseResponse {
   assets?: GithubAssetResponse[];
 }
 
+async function fetchJsonWithTimeout(
+  url: string,
+  timeoutMs: number,
+  headers?: Record<string, string>
+): Promise<{ ok: true; data: unknown } | { ok: false; status: number; aborted: boolean }> {
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, {
+      method: 'GET',
+      headers,
+      cache: 'no-store',
+      signal: controller.signal,
+    });
+    if (!res.ok) {
+      return { ok: false, status: res.status, aborted: false };
+    }
+    const data = await res.json();
+    return { ok: true, data };
+  } catch (err) {
+    const aborted = err instanceof DOMException && err.name === 'AbortError';
+    return { ok: false, status: 0, aborted };
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
+/**
+ * 检查最新版本：
+ * 优先走无匿名 API 限流的静态 version.json（raw.githubusercontent.com -> jsDelivr CDN），
+ * 全部不可用时再降级到 GitHub Releases API 兜底，彻底避开共享代理 IP 60次/小时 403 限流。
+ */
 export async function checkGithubUpdate(options?: {
   timeoutMs?: number;
   currentVersion?: string;
 }): Promise<UpdateCheckResult> {
-  const timeoutMs = options?.timeoutMs ?? 7500;
+  const timeoutMs = options?.timeoutMs ?? 6500;
   const currentVersion = normalizeVersion(options?.currentVersion ?? APP_VERSION);
 
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-    return { status: 'error', message: '当前处于离线状态，无法连接 GitHub' };
+    return { status: 'error', message: '当前处于离线状态，无法连接更新服务' };
   }
 
-  const controller = new AbortController();
-  const timer = window.setTimeout(() => controller.abort(), timeoutMs);
+  // 1. 优先尝试静态 version.json 通道（不消耗 api.github.com 限额）
+  const staticSources: Array<{ url: string; source: 'raw' | 'cdn' }> = [
+    { url: GITHUB_RAW_VERSION_URL, source: 'raw' },
+    { url: GITHUB_CDN_VERSION_URL, source: 'cdn' },
+  ];
 
-  try {
-    const res = await fetch(GITHUB_LATEST_API_URL, {
-      method: 'GET',
-      headers: {
-        Accept: 'application/vnd.github+json',
-      },
-      cache: 'no-store',
-      signal: controller.signal,
-    });
-
-    if (!res.ok) {
-      if (res.status === 403 || res.status === 429) {
-        return { status: 'error', message: 'GitHub 接口请求频率受限，请稍后再试或直接打开发布页' };
-      }
-      return { status: 'error', message: `检查更新失败（HTTP ${res.status}）` };
-    }
-
-    const data = (await res.json()) as GithubReleaseResponse;
-    const rawTag = data.tag_name?.trim();
-    if (!rawTag) {
-      return { status: 'error', message: '未读取到有效的版本信息' };
-    }
-
-    const latestVersion = normalizeVersion(rawTag);
-    if (compareVersions(latestVersion, currentVersion) <= 0) {
+  for (const item of staticSources) {
+    const res = await fetchJsonWithTimeout(item.url, timeoutMs);
+    if (!res.ok) continue;
+    const release = parseStaticManifest(res.data);
+    if (!release) continue;
+    if (compareVersions(release.version, currentVersion) <= 0) {
       return {
         status: 'up_to_date',
         currentVersion,
-        latestVersion,
+        latestVersion: release.version,
+        source: item.source,
       };
     }
+    return { status: 'update_available', release, source: item.source };
+  }
 
-    const apkAsset = Array.isArray(data.assets)
-      ? data.assets.find((a) => typeof a.name === 'string' && a.name.toLowerCase().endsWith('.apk') && a.browser_download_url)
-      : undefined;
-
-    const release: ReleaseInfo = {
-      version: latestVersion,
-      name: data.name?.trim() || `医古文精读 ${latestVersion}`,
-      body: data.body?.trim() || '本次更新包含体验优化与问题修复，请前往发布页查看详情。',
-      htmlUrl: data.html_url?.trim() || GITHUB_RELEASES_URL,
-      apkUrl: apkAsset?.browser_download_url,
-      apkName: apkAsset?.name,
-      apkSizeBytes: apkAsset?.size,
-      publishedAt: data.published_at,
-    };
-
-    return { status: 'update_available', release };
-  } catch (err) {
-    if (err instanceof DOMException && err.name === 'AbortError') {
+  // 2. 静态通道均失败时，降级到 GitHub Releases REST API 兜底
+  const apiRes = await fetchJsonWithTimeout(GITHUB_LATEST_API_URL, timeoutMs, {
+    Accept: 'application/vnd.github+json',
+  });
+  if (!apiRes.ok) {
+    if (apiRes.status === 403 || apiRes.status === 429) {
+      return {
+        status: 'error',
+        message: '当前出口网络访问 GitHub 受限，请稍后再试或直接打开发布页',
+      };
+    }
+    if (apiRes.aborted) {
       return { status: 'error', message: '连接 GitHub 超时，请稍后再试或直接打开发布页' };
     }
-    return { status: 'error', message: '无法连接 GitHub，请检查网络或代理设置' };
-  } finally {
-    window.clearTimeout(timer);
+    return { status: 'error', message: '无法连接更新源，请检查网络或直接打开 GitHub 发布页' };
   }
+
+  const data = apiRes.data as GithubReleaseResponse;
+  const rawTag = data.tag_name?.trim();
+  if (!rawTag) {
+    return { status: 'error', message: '未读取到有效的版本信息' };
+  }
+
+  const latestVersion = normalizeVersion(rawTag);
+  if (compareVersions(latestVersion, currentVersion) <= 0) {
+    return {
+      status: 'up_to_date',
+      currentVersion,
+      latestVersion,
+      source: 'api',
+    };
+  }
+
+  const apkAsset = Array.isArray(data.assets)
+    ? data.assets.find(
+        (a) =>
+          typeof a.name === 'string' &&
+          a.name.toLowerCase().endsWith('.apk') &&
+          a.browser_download_url
+      )
+    : undefined;
+
+  const release: ReleaseInfo = {
+    version: latestVersion,
+    name: data.name?.trim() || `医古文精读 ${latestVersion}`,
+    body: data.body?.trim() || '本次更新包含体验优化与问题修复，请前往发布页查看详情。',
+    htmlUrl: data.html_url?.trim() || GITHUB_RELEASES_URL,
+    apkUrl: apkAsset?.browser_download_url,
+    apkName: apkAsset?.name,
+    apkSizeBytes: apkAsset?.size,
+    publishedAt: data.published_at,
+  };
+
+  return { status: 'update_available', release, source: 'api' };
 }

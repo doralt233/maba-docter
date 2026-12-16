@@ -1,18 +1,28 @@
 import { useMemo, useRef, useState } from 'react';
 import { ChevronDown, ChevronRight, Search, X } from 'lucide-react';
 import type { Article, ScriptMode } from '../types/article';
+import type { SubjectMode } from '../types/zhongji';
 import { searchArticles, type SearchHit } from '../utils/searchEngine';
 import { useAndroidSafeScroll } from '../hooks/useAndroidSafeScroll';
+import { SubjectSwitcher } from './SubjectSwitcher';
 
 interface SearchViewProps {
   articles: Article[];
   scriptMode: ScriptMode;
   onJumpToHit: (hit: SearchHit, query: string) => void;
+  onSwitchSubject: (next: SubjectMode) => void;
+  onOpenSettings: () => void;
 }
 
 const HOT_QUERIES = ['膏肓', '六氣', '麻沸散', '傷寒', '形恃神', '大慈', '五禽', '腠理'];
 
-export function SearchView({ articles, scriptMode, onJumpToHit }: SearchViewProps) {
+export function SearchView({
+  articles,
+  scriptMode,
+  onJumpToHit,
+  onSwitchSubject,
+  onOpenSettings,
+}: SearchViewProps) {
   const [query, setQuery] = useState('');
   const [collapsedIds, setCollapsedIds] = useState<Set<string>>(new Set());
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -41,9 +51,14 @@ export function SearchView({ articles, scriptMode, onJumpToHit }: SearchViewProp
   };
 
   return (
-    <div className="h-full min-h-0 flex flex-col pt-[calc(env(safe-area-inset-top,0px)+0.75rem)] pb-[calc(env(safe-area-inset-bottom,0px)+4rem)] font-sans">
-      {/* 顶部搜索框 */}
+    <div className="h-full min-h-0 flex flex-col pt-[calc(env(safe-area-inset-top,0px)+1rem)] pb-[calc(env(safe-area-inset-bottom,0px)+4rem)] font-sans">
+      {/* 顶部学科切换与搜索框 */}
       <div className="px-4 pb-3 max-w-2xl w-full mx-auto">
+        <SubjectSwitcher
+          subject="yiguwen"
+          onChange={onSwitchSubject}
+          onOpenSettings={onOpenSettings}
+        />
         <div
           className="flex items-center gap-2 h-11 px-3.5 rounded-xl"
           style={{

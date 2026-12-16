@@ -312,6 +312,9 @@ export function OnboardingGuide({ open, onFinish }: OnboardingGuideProps) {
         '随时可在右上角「阅读设置」中切换主题字号、检查更新或重新打开本引导教程。',
       ],
     },
+    {badge:'第七步 · 双学科复习',title:'读一段，合上答案再回想',subtitle:'在顶部切换医古文与中医基础理论',icon:BookOpenText,
+demo:<p>医古文目录里可按篇复习字词、今译和生词本。中基通关页提供思维导图、冲刺计划与章节分析。</p>,
+tips:['背完一张后选择掌握程度，下一轮优先复习到期卡片。','试卷可对照参考答案自评。限时模考离开后继续计时。','定期从复习页导出学习备份，换机时再导入。']},
   ];
 
   const current = steps[stepIdx];
@@ -343,7 +346,7 @@ export function OnboardingGuide({ open, onFinish }: OnboardingGuideProps) {
           <div className="flex items-center gap-2">
             <img
               src="./app-icon.png"
-              alt="医古文精读"
+              alt="中医大学习"
               className="w-6 h-6 rounded object-cover"
             />
             <span className="font-serif font-bold text-sm tracking-wide">使用引导</span>

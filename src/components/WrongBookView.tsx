@@ -1,3 +1,5 @@
+import {RecallHints,ScoreButtons} from './SelfReview'
+function RetryScore({max}:{max:number}){const [n,set]=useState<number>();return <ScoreButtons score={n} max={max} onChange={set}/>}
 import { useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
@@ -733,7 +735,7 @@ export function WrongBookView({
                           <span className="font-semibold" style={{ color: 'var(--text-primary)' }}>
                             考点解析：
                           </span>
-                          {q.analysis}
+                          {q.analysis}{!isChoice&&<><RecallHints points={[q.answer]} value={picked??''}/><RetryScore key={picked} max={q.score}/></>}
                         </div>
 
                         <div className="pt-1.5 flex justify-end">

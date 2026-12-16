@@ -1,14 +1,19 @@
+import {Classics} from './Memory';
 import { useRef } from 'react';
 import { BookOpen, Sparkles } from 'lucide-react';
 import type { Article, ScriptMode } from '../types/article';
+import type { SubjectMode } from '../types/zhongji';
 import { countArticleAnnotations, countArticleChars } from '../utils/segmentBuilder';
 import { useAndroidSafeScroll } from '../hooks/useAndroidSafeScroll';
+import { SubjectSwitcher } from './SubjectSwitcher';
 
 interface TocViewProps {
   articles: Article[];
   currentArticleId: string;
   scriptMode: ScriptMode;
   onSelectArticle: (articleId: string) => void;
+  onSwitchSubject: (next: SubjectMode) => void;
+  onOpenSettings: () => void;
 }
 
 const NUMERALS = ['壹', '贰', '叁', '肆', '伍', '陆', '柒', '捌'];
@@ -18,6 +23,8 @@ export function TocView({
   currentArticleId,
   scriptMode,
   onSelectArticle,
+  onSwitchSubject,
+  onOpenSettings,
 }: TocViewProps) {
   const scrollRef = useRef<HTMLDivElement | null>(null);
   useAndroidSafeScroll(scrollRef, [articles.length], false);
@@ -29,6 +36,13 @@ export function TocView({
       style={{ WebkitOverflowScrolling: 'touch', overscrollBehaviorY: 'contain' }}
     >
       <div className="max-w-2xl mx-auto">
+        <SubjectSwitcher
+          subject="yiguwen"
+          onChange={onSwitchSubject}
+          onOpenSettings={onOpenSettings}
+        />
+
+        <Classics initial={currentArticleId}/>
         <header className="mb-5">
           <div className="flex items-center gap-2">
             <img

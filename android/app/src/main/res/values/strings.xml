@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">医古文精读</string>
-    <string name="title_activity_main">医古文精读</string>
+    <string name="app_name">中医大学习</string>
+    <string name="title_activity_main">中医大学习</string>
     <string name="package_name">com.yiguwen.reader</string>
     <string name="custom_url_scheme">com.yiguwen.reader</string>
 </resources>

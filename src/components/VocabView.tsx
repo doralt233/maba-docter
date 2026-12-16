@@ -1,7 +1,9 @@
 import { useMemo, useRef, useState } from 'react';
 import { ArrowUpRight, BookmarkX } from 'lucide-react';
 import type { Article, ScriptMode, VocabItem } from '../types/article';
+import type { SubjectMode } from '../types/zhongji';
 import { useAndroidSafeScroll } from '../hooks/useAndroidSafeScroll';
+import { SubjectSwitcher } from './SubjectSwitcher';
 
 interface VocabViewProps {
   items: VocabItem[];
@@ -9,6 +11,8 @@ interface VocabViewProps {
   scriptMode: ScriptMode;
   onJumpToVocab: (item: VocabItem) => void;
   onRemoveVocab: (key: string) => void;
+  onSwitchSubject: (next: SubjectMode) => void;
+  onOpenSettings: () => void;
 }
 
 export function VocabView({
@@ -17,6 +21,8 @@ export function VocabView({
   scriptMode,
   onJumpToVocab,
   onRemoveVocab,
+  onSwitchSubject,
+  onOpenSettings,
 }: VocabViewProps) {
   const [filterArticleId, setFilterArticleId] = useState<string>('all');
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -31,6 +37,11 @@ export function VocabView({
   return (
     <div className="h-full min-h-0 flex flex-col pt-[calc(env(safe-area-inset-top,0px)+1rem)] pb-[calc(env(safe-area-inset-bottom,0px)+4.5rem)] font-sans">
       <div className="px-4 max-w-2xl w-full mx-auto shrink-0">
+        <SubjectSwitcher
+          subject="yiguwen"
+          onChange={onSwitchSubject}
+          onOpenSettings={onOpenSettings}
+        />
         <div className="flex items-baseline justify-between mb-3">
           <h1 className="text-xl font-serif font-bold tracking-wider">生词本</h1>
           <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>

@@ -388,7 +388,7 @@ export function SettingsSheet({
                   border: '1px solid var(--border-subtle)',
                 }}
               >
-                医古文精读 {APP_VERSION}
+                中医大学习 {APP_VERSION}
               </span>
             </div>
 
