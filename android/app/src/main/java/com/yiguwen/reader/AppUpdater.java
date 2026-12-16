@@ -6,6 +6,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.provider.Settings;
 import androidx.core.content.FileProvider;
+import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -19,6 +20,12 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.security.MessageDigest;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -26,17 +33,26 @@ import java.util.concurrent.atomic.AtomicBoolean;
 @CapacitorPlugin(name = "AppUpdater")
 public class AppUpdater extends Plugin {
     private static final int MAX_REDIRECTS = 6;
-    private static final int CONNECT_TIMEOUT_MS = 15000;
-    private static final int READ_TIMEOUT_MS = 30000;
+    private static final int CONNECT_TIMEOUT_MS = 10000;
+    private static final int READ_TIMEOUT_MS = 20000;
+    private static final String USER_AGENT =
+        "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/126.0 Mobile Safari/537.36 ZhongyiDaxuexi/1.1.3";
+
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private final AtomicBoolean cancelled = new AtomicBoolean(false);
     private final AtomicBoolean downloading = new AtomicBoolean(false);
+
+    private static class CancelledException extends IOException {
+        CancelledException() {
+            super("Cancelled");
+        }
+    }
 
     private File getUpdateFile(String rawName) {
         String safeName = (rawName == null || rawName.trim().isEmpty())
             ? "maba-docter-update.apk"
             : rawName.replaceAll("[^a-zA-Z0-9._-]", "_");
-        if (!safeName.toLowerCase().endsWith(".apk")) {
+        if (!safeName.toLowerCase(Locale.ROOT).endsWith(".apk")) {
             safeName = safeName + ".apk";
         }
         File dir = new File(getContext().getCacheDir(), "updates");
@@ -46,23 +62,46 @@ public class AppUpdater extends Plugin {
         return new File(dir, safeName);
     }
 
-    private void emitProgress(int progress, long downloaded, long total) {
+    private void emitProgress(
+        int progress,
+        long downloaded,
+        long total,
+        String sourceUrl,
+        int attempt,
+        int totalAttempts,
+        String stage
+    ) {
         JSObject payload = new JSObject();
         payload.put("progress", progress);
         payload.put("downloadedBytes", downloaded);
         payload.put("totalBytes", total);
+        if (sourceUrl != null) {
+            payload.put("sourceUrl", sourceUrl);
+        }
+        if (attempt > 0) {
+            payload.put("attempt", attempt);
+        }
+        if (totalAttempts > 0) {
+            payload.put("totalAttempts", totalAttempts);
+        }
+        if (stage != null) {
+            payload.put("stage", stage);
+        }
         notifyListeners("downloadProgress", payload);
     }
 
     private HttpURLConnection openFollowingRedirects(String startUrl) throws IOException {
         String current = startUrl;
         for (int i = 0; i <= MAX_REDIRECTS; i++) {
+            if (cancelled.get()) {
+                throw new CancelledException();
+            }
             URL url = new URL(current);
             HttpURLConnection conn = (HttpURLConnection) url.openConnection();
             conn.setInstanceFollowRedirects(false);
             conn.setConnectTimeout(CONNECT_TIMEOUT_MS);
             conn.setReadTimeout(READ_TIMEOUT_MS);
-            conn.setRequestProperty("User-Agent", "ZhongyiDaxuexi-Android-Updater/1.0");
+            conn.setRequestProperty("User-Agent", USER_AGENT);
             conn.setRequestProperty("Accept", "application/vnd.android.package-archive, application/octet-stream, */*");
             int code = conn.getResponseCode();
             if (code == HttpURLConnection.HTTP_MOVED_PERM
@@ -95,6 +134,110 @@ public class AppUpdater extends Plugin {
             return b0 == 0x50 && b1 == 0x4B; // 'P', 'K'
         } catch (IOException ignored) {
             return false;
+        }
+    }
+
+    private String normalizeSha256(String raw) {
+        if (raw == null) return null;
+        String cleaned = raw.trim().toLowerCase(Locale.ROOT);
+        return cleaned.matches("^[0-9a-f]{64}$") ? cleaned : null;
+    }
+
+    private String toHex(byte[] bytes) {
+        StringBuilder sb = new StringBuilder(bytes.length * 2);
+        for (byte b : bytes) {
+            sb.append(String.format(Locale.ROOT, "%02x", b & 0xff));
+        }
+        return sb.toString();
+    }
+
+    private List<String> collectCandidateUrls(PluginCall call) {
+        Set<String> unique = new LinkedHashSet<>();
+        JSArray urlsArray = call.getArray("urls");
+        if (urlsArray != null) {
+            for (int i = 0; i < urlsArray.length(); i++) {
+                String item = urlsArray.optString(i, "").trim();
+                if (item.startsWith("http://") || item.startsWith("https://")) {
+                    unique.add(item);
+                }
+            }
+        }
+        String singleUrl = call.getString("url", "").trim();
+        if (singleUrl.startsWith("http://") || singleUrl.startsWith("https://")) {
+            unique.add(singleUrl);
+        }
+        return new ArrayList<>(unique);
+    }
+
+    private String downloadFromSingleUrl(
+        String sourceUrl,
+        File tempFile,
+        String expectedSha256,
+        int attempt,
+        int totalAttempts
+    ) throws Exception {
+        HttpURLConnection conn = null;
+        try {
+            if (tempFile.exists()) {
+                tempFile.delete();
+            }
+            emitProgress(0, 0, -1, sourceUrl, attempt, totalAttempts, "connecting");
+            conn = openFollowingRedirects(sourceUrl);
+            long total = conn.getContentLengthLong();
+            long downloaded = 0;
+            int lastPct = -1;
+            long lastEmit = 0;
+
+            MessageDigest digest = expectedSha256 != null ? MessageDigest.getInstance("SHA-256") : null;
+            emitProgress(0, 0, total, sourceUrl, attempt, totalAttempts, "downloading");
+
+            try (
+                InputStream in = new BufferedInputStream(conn.getInputStream());
+                FileOutputStream out = new FileOutputStream(tempFile)
+            ) {
+                byte[] buffer = new byte[16384];
+                int read;
+                while ((read = in.read(buffer)) != -1) {
+                    if (cancelled.get()) {
+                        tempFile.delete();
+                        throw new CancelledException();
+                    }
+                    out.write(buffer, 0, read);
+                    if (digest != null) {
+                        digest.update(buffer, 0, read);
+                    }
+                    downloaded += read;
+                    long now = System.currentTimeMillis();
+                    int pct = total > 0 ? (int) Math.min(99, (downloaded * 100L) / total) : -1;
+                    if (pct != lastPct || now - lastEmit >= 250) {
+                        lastPct = pct;
+                        lastEmit = now;
+                        emitProgress(pct, downloaded, total, sourceUrl, attempt, totalAttempts, "downloading");
+                    }
+                }
+                out.flush();
+            }
+
+            if (!isValidApkZip(tempFile)) {
+                tempFile.delete();
+                throw new IOException("返回内容不是有效 APK");
+            }
+
+            if (digest != null && expectedSha256 != null) {
+                emitProgress(99, downloaded, total > 0 ? total : downloaded, sourceUrl, attempt, totalAttempts, "verifying");
+                String actualSha256 = toHex(digest.digest());
+                if (!expectedSha256.equals(actualSha256)) {
+                    tempFile.delete();
+                    throw new IOException("SHA-256 校验未通过");
+                }
+            }
+
+            emitProgress(100, downloaded, total > 0 ? total : downloaded, sourceUrl, attempt, totalAttempts, "downloading");
+            return sourceUrl;
+        } finally {
+            if (conn != null) {
+                conn.disconnect();
+            }
         }
     }
 
@@ -148,8 +291,8 @@ public class AppUpdater extends Plugin {
 
     @PluginMethod
     public void downloadAndInstall(PluginCall call) {
-        String urlStr = call.getString("url");
-        if (urlStr == null || urlStr.trim().isEmpty()) {
+        List<String> candidateUrls = collectCandidateUrls(call);
+        if (candidateUrls.isEmpty()) {
             call.reject("缺少安装包下载地址");
             return;
         }
@@ -159,11 +302,11 @@ public class AppUpdater extends Plugin {
         }
         cancelled.set(false);
         String fileName = call.getString("fileName", "maba-docter-update.apk");
+        String expectedSha256 = normalizeSha256(call.getString("sha256", null));
         File targetFile = getUpdateFile(fileName);
         File tempFile = new File(targetFile.getParentFile(), targetFile.getName() + ".part");
 
         executor.execute(() -> {
-            HttpURLConnection conn = null;
             try {
                 // 清理旧安装包，避免占用缓存空间
                 File parent = targetFile.getParentFile();
@@ -178,42 +321,41 @@ public class AppUpdater extends Plugin {
                     }
                 }
 
-                conn = openFollowingRedirects(urlStr.trim());
-                long total = conn.getContentLengthLong();
-                long downloaded = 0;
-                int lastPct = -1;
-                long lastEmit = 0;
+                String succeededUrl = null;
+                Exception lastError = null;
+                int totalAttempts = candidateUrls.size();
 
-                emitProgress(0, 0, total);
-
-                try (
-                    InputStream in = new BufferedInputStream(conn.getInputStream());
-                    FileOutputStream out = new FileOutputStream(tempFile)
-                ) {
-                    byte[] buffer = new byte[16384];
-                    int read;
-                    while ((read = in.read(buffer)) != -1) {
-                        if (cancelled.get()) {
-                            tempFile.delete();
-                            call.reject("Cancelled");
-                            return;
-                        }
-                        out.write(buffer, 0, read);
-                        downloaded += read;
-                        long now = System.currentTimeMillis();
-                        int pct = total > 0 ? (int) Math.min(99, (downloaded * 100L) / total) : -1;
-                        if (pct != lastPct || now - lastEmit >= 250) {
-                            lastPct = pct;
-                            lastEmit = now;
-                            emitProgress(pct, downloaded, total);
-                        }
+                for (int i = 0; i < totalAttempts; i++) {
+                    if (cancelled.get()) {
+                        tempFile.delete();
+                        call.reject("Cancelled");
+                        return;
                     }
-                    out.flush();
+                    String candidate = candidateUrls.get(i);
+                    try {
+                        succeededUrl = downloadFromSingleUrl(
+                            candidate,
+                            tempFile,
+                            expectedSha256,
+                            i + 1,
+                            totalAttempts
+                        );
+                        break;
+                    } catch (CancelledException ce) {
+                        tempFile.delete();
+                        call.reject("Cancelled");
+                        return;
+                    } catch (Exception err) {
+                        tempFile.delete();
+                        lastError = err;
+                    }
                 }
 
-                if (!isValidApkZip(tempFile)) {
-                    tempFile.delete();
-                    call.reject("下载的文件不是有效的 APK 安装包，请重试或改用浏览器下载");
+                if (succeededUrl == null) {
+                    String reason = (lastError != null && lastError.getMessage() != null)
+                        ? lastError.getMessage()
+                        : "网络异常";
+                    call.reject("所有下载线路均失败（共尝试 " + totalAttempts + " 条）：" + reason, lastError);
                     return;
                 }
 
@@ -224,19 +366,17 @@ public class AppUpdater extends Plugin {
                     throw new IOException("重命名安装包失败");
                 }
 
-                emitProgress(100, downloaded, total > 0 ? total : downloaded);
                 String status = launchInstaller(targetFile);
                 JSObject res = new JSObject();
                 res.put("status", status);
                 res.put("fileName", targetFile.getName());
+                res.put("verifiedSha256", expectedSha256 != null);
+                res.put("usedUrl", succeededUrl);
                 call.resolve(res);
             } catch (Exception err) {
                 tempFile.delete();
                 call.reject("下载失败：" + (err.getMessage() != null ? err.getMessage() : "网络异常"), err);
             } finally {
-                if (conn != null) {
-                    conn.disconnect();
-                }
                 downloading.set(false);
             }
         });

@@ -12,8 +12,10 @@ import {
 import {
   APP_VERSION,
   addApkDownloadProgressListener,
+  buildApkCandidateUrls,
   cancelApkDownload,
   downloadAndInstallApk,
+  getDownloadSourceLabel,
   installDownloadedApk,
   isNativeAndroidUpdaterAvailable,
   type ApkDownloadProgress,
@@ -61,6 +63,7 @@ export function UpdateModal({
     totalBytes: 0,
   });
   const [downloadedFileName, setDownloadedFileName] = useState<string | null>(null);
+  const [verifiedSha256, setVerifiedSha256] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const isAndroidNative = isNativeAndroidUpdaterAvailable();
@@ -70,6 +73,7 @@ export function UpdateModal({
     setPhase('idle');
     setProgress({ progress: 0, downloadedBytes: 0, totalBytes: 0 });
     setDownloadedFileName(null);
+    setVerifiedSha256(false);
     setErrorMsg(null);
   }, [release?.version]);
 
@@ -100,6 +104,8 @@ export function UpdateModal({
   const sizeText = formatSize(release.apkSizeBytes);
   const lines = cleanMarkdownLines(release.body);
   const targetFileName = release.apkName || `maba-docter-${release.version}.apk`;
+  const candidateUrls = buildApkCandidateUrls(release.apkUrl, release.apkMirrors);
+  const primaryDownloadUrl = candidateUrls[0] || release.apkUrl;
 
   const handleClose = () => {
     if (phase === 'downloading') {
@@ -109,11 +115,11 @@ export function UpdateModal({
   };
 
   const handleDirectDownload = async () => {
-    if (!release.apkUrl) return;
+    if (!primaryDownloadUrl || candidateUrls.length === 0) return;
     if (!isAndroidNative) {
-      // Web 浏览器环境：直接触发文件下载
+      // Web 浏览器环境：优先通过加速镜像直接触发文件下载
       const a = document.createElement('a');
-      a.href = release.apkUrl;
+      a.href = primaryDownloadUrl;
       a.download = targetFileName;
       a.rel = 'noopener noreferrer';
       a.click();
@@ -122,11 +128,24 @@ export function UpdateModal({
 
     setPhase('downloading');
     setErrorMsg(null);
-    setProgress({ progress: 0, downloadedBytes: 0, totalBytes: release.apkSizeBytes ?? 0 });
+    setVerifiedSha256(false);
+    setProgress({
+      progress: 0,
+      downloadedBytes: 0,
+      totalBytes: release.apkSizeBytes ?? 0,
+      sourceUrl: candidateUrls[0],
+      attempt: 1,
+      totalAttempts: candidateUrls.length,
+      stage: 'connecting',
+    });
 
     try {
-      const res = await downloadAndInstallApk(release.apkUrl, targetFileName);
+      const res = await downloadAndInstallApk(primaryDownloadUrl, targetFileName, {
+        urls: candidateUrls,
+        sha256: release.apkSha256,
+      });
       setDownloadedFileName(res.fileName || targetFileName);
+      setVerifiedSha256(Boolean(res.verifiedSha256));
       if (res.status === 'permission_required') {
         setPhase('permission_required');
       } else {
@@ -167,6 +186,13 @@ export function UpdateModal({
   const downloadedMb = formatSize(progress.downloadedBytes);
   const totalMb = formatSize(progress.totalBytes || release.apkSizeBytes);
   const pctNum = progress.progress >= 0 ? Math.min(100, progress.progress) : null;
+  const sourceLabel = getDownloadSourceLabel(progress.sourceUrl);
+  const stageText =
+    progress.stage === 'verifying'
+      ? '正在校验安装包完整性 (SHA-256)…'
+      : progress.stage === 'connecting'
+        ? '正在连接下载线路…'
+        : '正在应用内下载新版 APK…';
 
   return (
     <div
@@ -289,14 +315,25 @@ export function UpdateModal({
                 }}
               >
                 <div className="flex items-center justify-between text-xs font-medium">
-                  <span className="inline-flex items-center gap-1.5" style={{ color: 'var(--accent-celadon)' }}>
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    <span>正在应用内下载新版 APK…</span>
+                  <span className="inline-flex items-center gap-1.5 min-w-0" style={{ color: 'var(--accent-celadon)' }}>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+                    <span className="truncate">{stageText}</span>
                   </span>
-                  <span className="font-semibold" style={{ color: 'var(--text-primary)' }}>
+                  <span className="font-semibold shrink-0 ml-2" style={{ color: 'var(--text-primary)' }}>
                     {pctNum !== null ? `${pctNum}%` : downloadedMb || '连接中'}
                   </span>
                 </div>
+
+                {progress.sourceUrl && (
+                  <div className="flex items-center justify-between text-[11px]" style={{ color: 'var(--text-secondary)' }}>
+                    <span className="truncate">{sourceLabel}</span>
+                    {progress.attempt && progress.totalAttempts && progress.totalAttempts > 1 && (
+                      <span className="shrink-0 ml-2">
+                        线路 {progress.attempt}/{progress.totalAttempts}
+                      </span>
+                    )}
+                  </div>
+                )}
 
                 <div
                   className="h-2 rounded-full overflow-hidden"
@@ -339,7 +376,9 @@ export function UpdateModal({
               >
                 <div className="font-semibold flex items-center gap-1.5" style={{ color: 'var(--accent-celadon)' }}>
                   <CheckCircle2 className="w-4 h-4 shrink-0" />
-                  <span>安装包已下载完成</span>
+                  <span>
+                    安装包已下载完成{verifiedSha256 ? '（已通过 SHA-256 校验）' : ''}
+                  </span>
                 </div>
                 <p style={{ color: 'var(--text-secondary)' }}>
                   请在刚刚打开的系统设置中开启「允许安装未知应用」，返回后点击下方按钮即可直接安装。
@@ -368,7 +407,9 @@ export function UpdateModal({
                 }}
               >
                 <CheckCircle2 className="w-4 h-4 shrink-0" />
-                <span>安装包已下载完成并调起系统安装界面。</span>
+                <span>
+                  安装包已下载完成{verifiedSha256 ? '（SHA-256 校验通过）' : ''}并调起系统安装界面。
+                </span>
               </div>
               <button
                 type="button"
@@ -432,9 +473,9 @@ export function UpdateModal({
                 </a>
               )}
 
-              {release.apkUrl && phase === 'error' && (
+              {primaryDownloadUrl && phase === 'error' && (
                 <a
-                  href={release.apkUrl}
+                  href={primaryDownloadUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={handleClose}

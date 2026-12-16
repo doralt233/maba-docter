@@ -124,12 +124,33 @@ try {
 
   const {
     APP_VERSION,
+    buildApkCandidateUrls,
     compareVersions,
+    getDownloadSourceLabel,
+    normalizeSha256,
     normalizeVersion,
     parseStaticManifest,
     shouldPromptUpdate,
   } = await load('utils/updateChecker')
-  assert.equal(APP_VERSION, 'v1.1.2')
+  assert.equal(APP_VERSION, 'v1.1.3')
+  assert.equal(normalizeSha256('A'.repeat(64)), 'a'.repeat(64))
+  assert.equal(normalizeSha256('invalid-hash'), undefined)
+  const sampleSha = '0123456789abcdef'.repeat(4)
+  const parsedWithMirrors = parseStaticManifest({
+    version: '1.1.3',
+    apkUrl: 'https://github.com/doralt233/maba-docter/releases/download/v1.1.3/app.apk',
+    apkMirrors: ['https://edgeone.gh-proxy.org/', 'https://gh-proxy.org/'],
+    apkSha256: sampleSha.toUpperCase(),
+  })
+  assert.equal(parsedWithMirrors?.apkSha256, sampleSha)
+  assert.equal(parsedWithMirrors?.apkMirrors?.length, 2)
+  const candidateUrls = buildApkCandidateUrls(parsedWithMirrors?.apkUrl, parsedWithMirrors?.apkMirrors)
+  assert.equal(candidateUrls.length, 3)
+  assert.equal(candidateUrls[0], 'https://edgeone.gh-proxy.org/https://github.com/doralt233/maba-docter/releases/download/v1.1.3/app.apk')
+  assert.equal(candidateUrls[2], 'https://github.com/doralt233/maba-docter/releases/download/v1.1.3/app.apk')
+  assert.equal(buildApkCandidateUrls('https://github.com/doralt233/maba-docter/releases/download/v1.1.3/app.apk').length, 5)
+  assert.equal(getDownloadSourceLabel(candidateUrls[0]), '加速线路 (EdgeOne)')
+  assert.equal(getDownloadSourceLabel(candidateUrls[2]), 'GitHub 官方直连')
   assert.equal(normalizeVersion('1.0.9'), 'v1.0.9')
   assert.equal(normalizeVersion('V1.2.0'), 'v1.2.0')
   assert.equal(compareVersions('v1.0.9', 'v1.0.8'), 1)
