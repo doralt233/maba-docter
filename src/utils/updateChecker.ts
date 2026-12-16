@@ -1,4 +1,6 @@
-export const APP_VERSION = 'v1.1.1';
+import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core';
+
+export const APP_VERSION = 'v1.1.2';
 export const GITHUB_REPO = 'doralt233/maba-docter';
 export const GITHUB_RELEASES_URL = `https://github.com/${GITHUB_REPO}/releases`;
 export const GITHUB_RAW_VERSION_URL = `https://raw.githubusercontent.com/${GITHUB_REPO}/main/version.json`;
@@ -134,7 +136,7 @@ export function parseStaticManifest(data: unknown): ReleaseInfo | null {
   const version = normalizeVersion(rawVer);
   return {
     version,
-    name: payload.name?.trim() || `医古文精读 ${version}`,
+    name: payload.name?.trim() || `中医大学习 ${version}`,
     body: payload.body?.trim() || '本次更新包含体验优化与问题修复，请前往发布页查看详情。',
     htmlUrl: payload.htmlUrl?.trim() || `${GITHUB_RELEASES_URL}/tag/${version}`,
     apkUrl: payload.apkUrl?.trim() || undefined,
@@ -205,10 +207,11 @@ export async function checkGithubUpdate(options?: {
     return { status: 'error', message: '当前处于离线状态，无法连接更新服务' };
   }
 
-  // 1. 优先尝试静态 version.json 通道（不消耗 api.github.com 限额）
+  // 1. 优先尝试静态 version.json 通道（不消耗 api.github.com 限额，附加时间戳防边缘缓存）
+  const cacheBust = `?t=${Date.now()}`;
   const staticSources: Array<{ url: string; source: 'raw' | 'cdn' }> = [
-    { url: GITHUB_RAW_VERSION_URL, source: 'raw' },
-    { url: GITHUB_CDN_VERSION_URL, source: 'cdn' },
+    { url: `${GITHUB_RAW_VERSION_URL}${cacheBust}`, source: 'raw' },
+    { url: `${GITHUB_CDN_VERSION_URL}${cacheBust}`, source: 'cdn' },
   ];
 
   for (const item of staticSources) {
@@ -271,7 +274,7 @@ export async function checkGithubUpdate(options?: {
 
   const release: ReleaseInfo = {
     version: latestVersion,
-    name: data.name?.trim() || `医古文精读 ${latestVersion}`,
+    name: data.name?.trim() || `中医大学习 ${latestVersion}`,
     body: data.body?.trim() || '本次更新包含体验优化与问题修复，请前往发布页查看详情。',
     htmlUrl: data.html_url?.trim() || GITHUB_RELEASES_URL,
     apkUrl: apkAsset?.browser_download_url,
@@ -281,4 +284,53 @@ export async function checkGithubUpdate(options?: {
   };
 
   return { status: 'update_available', release, source: 'api' };
+}
+
+export interface ApkDownloadProgress {
+  progress: number;
+  downloadedBytes: number;
+  totalBytes: number;
+}
+
+interface AppUpdaterPlugin {
+  downloadAndInstall(options: {
+    url: string;
+    fileName?: string;
+  }): Promise<{ status: 'installing' | 'permission_required'; fileName: string }>;
+  installDownloaded(options: {
+    fileName?: string;
+  }): Promise<{ status: 'installing' | 'permission_required' }>;
+  cancelDownload(): Promise<void>;
+  addListener(
+    eventName: 'downloadProgress',
+    listenerFunc: (event: ApkDownloadProgress) => void
+  ): Promise<PluginListenerHandle>;
+}
+
+const nativeAppUpdater = registerPlugin<AppUpdaterPlugin>('AppUpdater');
+
+export function isNativeAndroidUpdaterAvailable(): boolean {
+  try {
+    return Capacitor.getPlatform() === 'android';
+  } catch {
+    return false;
+  }
+}
+
+export function downloadAndInstallApk(url: string, fileName?: string) {
+  return nativeAppUpdater.downloadAndInstall({ url, fileName });
+}
+
+export function installDownloadedApk(fileName?: string) {
+  return nativeAppUpdater.installDownloaded({ fileName });
+}
+
+export function cancelApkDownload() {
+  return nativeAppUpdater.cancelDownload();
+}
+
+export function addApkDownloadProgressListener(
+  listener: (event: ApkDownloadProgress) => void
+): Promise<PluginListenerHandle> {
+  return nativeAppUpdater.addListener('downloadProgress', listener);
 }

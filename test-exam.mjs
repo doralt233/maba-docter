@@ -129,7 +129,7 @@ try {
     parseStaticManifest,
     shouldPromptUpdate,
   } = await load('utils/updateChecker')
-  assert.equal(APP_VERSION, 'v1.1.1')
+  assert.equal(APP_VERSION, 'v1.1.2')
   assert.equal(normalizeVersion('1.0.9'), 'v1.0.9')
   assert.equal(normalizeVersion('V1.2.0'), 'v1.2.0')
   assert.equal(compareVersions('v1.0.9', 'v1.0.8'), 1)

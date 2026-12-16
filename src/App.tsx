@@ -54,7 +54,6 @@ import {
   clearSkippedVersion,
   compareVersions,
   getSkippedVersion,
-  isAutoCheckDue,
   markAutoCheckDone,
   setSkippedVersion as persistSkippedVersion,
   shouldPromptUpdate,
@@ -269,11 +268,10 @@ export default function App() {
     }
   }, []);
 
-  // 启动完成（开屏与首次引导结束后）自动静默检测新版本（6小时冷却，已跳过版本不再提示）
+  // 每次点开应用（开屏与首次引导结束后）静默自动检测一次新版本（已跳过版本不再提示）
   useEffect(() => {
     if (showSplash || showOnboarding || autoCheckedRef.current) return;
     autoCheckedRef.current = true;
-    if (!isAutoCheckDue()) return;
     let cancelled = false;
     void checkGithubUpdate().then((res) => {
       if (cancelled) return;
