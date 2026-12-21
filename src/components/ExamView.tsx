@@ -1,5 +1,6 @@
 import {RecallHints,ScoreButtons} from './SelfReview'
 import {read} from '../utils/study'
+import { getQuestionTranslation } from '../data/exams/translations'
 
 import { RandomSetup } from './RandomSetup';
 import { WrongBookView } from './WrongBookView';
@@ -681,6 +682,26 @@ export function ExamView({
                 {q.answer}
               </p>
             )}
+
+            {(() => {
+              const sentenceZh = getQuestionTranslation(q, sectionType);
+              if (!sentenceZh) return null;
+              return (
+                <div
+                  className="rounded-lg px-3 py-2 text-xs leading-relaxed"
+                  style={{
+                    backgroundColor: 'var(--bg-elevated)',
+                    border: '1px solid var(--border-subtle)',
+                    color: 'var(--text-secondary)',
+                  }}
+                >
+                  <span className="font-semibold" style={{ color: 'var(--accent-celadon)' }}>
+                    原句译文：
+                  </span>
+                  {sentenceZh}
+                </div>
+              );
+            })()}
 
             <div
               className="pt-2"

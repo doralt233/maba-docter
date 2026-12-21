@@ -1,11 +1,13 @@
 import {Classics} from './Memory';
-import { useRef } from 'react';
-import { BookOpen, Sparkles } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { BookMarked, BookOpen, ChevronRight, Sparkles } from 'lucide-react';
 import type { Article, ScriptMode } from '../types/article';
 import type { SubjectMode } from '../types/zhongji';
 import { countArticleAnnotations, countArticleChars } from '../utils/segmentBuilder';
 import { useAndroidSafeScroll } from '../hooks/useAndroidSafeScroll';
 import { SubjectSwitcher } from './SubjectSwitcher';
+import { YiguwenKnowledgeModal } from './YiguwenKnowledgeModal';
+import { YIGUWEN_KNOWLEDGE_ITEMS } from '../data/yiguwenKnowledge';
 
 interface TocViewProps {
   articles: Article[];
@@ -27,6 +29,7 @@ export function TocView({
   onOpenSettings,
 }: TocViewProps) {
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const [knowledgeOpen, setKnowledgeOpen] = useState(false);
   useAndroidSafeScroll(scrollRef, [articles.length], false);
 
   return (
@@ -43,6 +46,39 @@ export function TocView({
         />
 
         <Classics initial={currentArticleId}/>
+
+        <button
+          type="button"
+          onClick={() => setKnowledgeOpen(true)}
+          className="w-full text-left rounded-2xl p-3.5 mb-4 flex items-center justify-between gap-3 transition-opacity active:opacity-85"
+          style={{
+            backgroundColor: 'var(--bg-elevated)',
+            border: '1.5px solid var(--accent-celadon)',
+          }}
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <span
+              className="w-9 h-9 rounded-xl inline-flex items-center justify-center shrink-0"
+              style={{
+                backgroundColor: 'var(--accent-celadon-soft)',
+                color: 'var(--accent-celadon)',
+              }}
+            >
+              <BookMarked className="w-4 h-4" />
+            </span>
+            <div className="min-w-0">
+              <div className="font-serif font-bold text-[15px] tracking-wide">
+                医古文期末知识点总表
+              </div>
+              <p className="text-[11px] font-sans truncate" style={{ color: 'var(--text-secondary)' }}>
+                通假 / 古今异义 / 活用 / 虚词 / 句式 / 难读字 / 常识 · 共 {YIGUWEN_KNOWLEDGE_ITEMS.length} 条
+              </p>
+            </div>
+          </div>
+          <ChevronRight className="w-4 h-4 shrink-0" style={{ color: 'var(--accent-celadon)' }} />
+        </button>
+
+        <YiguwenKnowledgeModal open={knowledgeOpen} onClose={() => setKnowledgeOpen(false)} />
         <header className="mb-5">
           <div className="flex items-center gap-2">
             <img

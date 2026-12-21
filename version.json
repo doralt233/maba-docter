@@ -1,17 +1,17 @@
 {
-  "version": "v1.1.3",
-  "name": "中医大学习 v1.1.3（多镜像自动回退与 SHA-256 完整性校验）",
-  "publishedAt": "2026-12-16T14:56:00Z",
-  "htmlUrl": "https://github.com/doralt233/maba-docter/releases/tag/v1.1.3",
-  "apkUrl": "https://github.com/doralt233/maba-docter/releases/download/v1.1.3/maba-docter-v1.1.3.apk",
+  "version": "v1.1.4",
+  "name": "中医大学习 v1.1.4（医古文期末知识点总表与长句题目附原句译文）",
+  "publishedAt": "2026-12-21T09:35:00Z",
+  "htmlUrl": "https://github.com/doralt233/maba-docter/releases/tag/v1.1.4",
+  "apkUrl": "https://github.com/doralt233/maba-docter/releases/download/v1.1.4/maba-docter-v1.1.4.apk",
   "apkMirrors": [
     "https://gh-proxy.org/",
     "https://edgeone.gh-proxy.org/",
     "https://ghproxy.vip/",
     "https://wget.la/"
   ],
-  "apkSha256": "da8688fb9ea3a0a0860dfef5c7de474a9ffba99dd3d024874121ffb6e21da5f8",
-  "apkName": "maba-docter-v1.1.3.apk",
-  "apkSizeBytes": 5406592,
-  "body": "优化国内网络更新体验：检测更新升级为多源静态轮询（fastly.jsdelivr -> EdgeOne / gh-proxy 镜像 -> raw 兜底）；应用内下载 APK 支持多条加速镜像自动无缝回退与远程热更新线路，并在安装前自动校验 SHA-256 哈希与 APK 文件头，安全防篡改。"
+  "apkSha256": "52ce47fb104b268014c9f315960abefb43092987f2edc430c5cf1946c69ecb95",
+  "apkName": "maba-docter-v1.1.4.apk",
+  "apkSizeBytes": 5427777,
+  "body": "新增《医古文》期末知识点总表（通假字、古今异义、词类活用、文言虚词、特殊句式与句读口诀、难读字注音、古代医学常识、八篇主旨共 8 大专题，支持搜索与一键遮挡背诵）；医古文试卷与错题本中所有含长文言句的题目（含全部 14 道断句题与长篇阅读题）展开答案时自动附上完整现代汉语「原句译文」。"
 }

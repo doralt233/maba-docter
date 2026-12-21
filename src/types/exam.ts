@@ -18,6 +18,7 @@ export interface ExamQuestion {
   options?: ExamOption[];
   answer: string;
   analysis: string;
+  translation?: string;
 }
 
 export interface ExamSection {

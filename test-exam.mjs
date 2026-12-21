@@ -132,7 +132,37 @@ try {
     parseStaticManifest,
     shouldPromptUpdate,
   } = await load('utils/updateChecker')
-  assert.equal(APP_VERSION, 'v1.1.3')
+  assert.equal(APP_VERSION, 'v1.1.4')
+
+  // 医古文期末知识点总表与长句题目原句译文校验
+  const {
+    YIGUWEN_KNOWLEDGE_CATEGORIES,
+    YIGUWEN_KNOWLEDGE_ITEMS,
+  } = await load('data/yiguwenKnowledge')
+  const { getQuestionTranslation } = await load('data/exams/translations')
+  assert.equal(YIGUWEN_KNOWLEDGE_CATEGORIES.length, 8)
+  assert.ok(YIGUWEN_KNOWLEDGE_ITEMS.length >= 60)
+  assert.equal(
+    new Set(YIGUWEN_KNOWLEDGE_ITEMS.map((item) => item.id)).size,
+    YIGUWEN_KNOWLEDGE_ITEMS.length
+  )
+  for (const item of YIGUWEN_KNOWLEDGE_ITEMS) {
+    assert.ok(item.term.trim().length > 0)
+    assert.ok(item.keyPoint.trim().length > 0)
+  }
+  let translatedQuestions = 0
+  for (const { q, type } of bank) {
+    const zh = getQuestionTranslation(q, type)
+    if (type === 'translation') {
+      assert.equal(zh, undefined, `translation question should not duplicate: ${q.id}`)
+    } else if (type === 'punctuation' || type === 'reading') {
+      assert.ok(zh && zh.length >= 15, `missing full translation for ${q.id}`)
+      translatedQuestions++
+    } else if (zh) {
+      translatedQuestions++
+    }
+  }
+  assert.ok(translatedQuestions >= 110, `expected >=110 translated questions, got ${translatedQuestions}`)
   assert.equal(normalizeSha256('A'.repeat(64)), 'a'.repeat(64))
   assert.equal(normalizeSha256('invalid-hash'), undefined)
   const sampleSha = '0123456789abcdef'.repeat(4)
