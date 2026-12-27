@@ -18,7 +18,7 @@ interface TocViewProps {
   onOpenSettings: () => void;
 }
 
-const NUMERALS = ['壹', '贰', '叁', '肆', '伍', '陆', '柒', '捌'];
+const NUMERALS = ['壹', '贰', '叁', '肆', '伍', '陆', '柒', '捌', '玖'];
 
 export function TocView({
   articles,
@@ -71,7 +71,7 @@ export function TocView({
                 医古文期末知识点总表
               </div>
               <p className="text-[11px] font-sans truncate" style={{ color: 'var(--text-secondary)' }}>
-                通假 / 古今异义 / 活用 / 虚词 / 句式 / 难读字 / 常识 · 共 {YIGUWEN_KNOWLEDGE_ITEMS.length} 条
+                六书部首 / 默写红线 / 通假异体 / 语法 / 九篇主旨 · 共 {YIGUWEN_KNOWLEDGE_ITEMS.length} 条
               </p>
             </div>
           </div>
@@ -90,7 +90,7 @@ export function TocView({
             <div>
               <h1 className="text-xl font-bold tracking-wider">医古文精读</h1>
               <p className="text-xs font-sans" style={{ color: 'var(--text-secondary)' }}>
-                离线经典八篇 · 简繁切换 · 全文注音 · 点词查注
+                离线经典九篇 · 简繁切换 · 全文注音 · 点词查注
               </p>
             </div>
           </div>

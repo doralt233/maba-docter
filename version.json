@@ -1,17 +1,17 @@
 {
-  "version": "v1.1.5",
-  "name": "中医大学习 v1.1.5（新增 5 套广西中医药风格 100 分医古文模拟卷）",
-  "publishedAt": "2026-12-27T04:55:00Z",
-  "htmlUrl": "https://github.com/doralt233/maba-docter/releases/tag/v1.1.5",
-  "apkUrl": "https://github.com/doralt233/maba-docter/releases/download/v1.1.5/maba-docter-v1.1.5.apk",
+  "version": "v1.1.6",
+  "name": "中医大学习 v1.1.6（新增《汉书·艺文志》与新考纲古汉语冲刺卷）",
+  "publishedAt": "2026-12-27T05:48:00Z",
+  "htmlUrl": "https://github.com/doralt233/maba-docter/releases/tag/v1.1.6",
+  "apkUrl": "https://github.com/doralt233/maba-docter/releases/download/v1.1.6/maba-docter-v1.1.6.apk",
   "apkMirrors": [
     "https://gh-proxy.org/",
     "https://edgeone.gh-proxy.org/",
     "https://ghproxy.vip/",
     "https://wget.la/"
   ],
-  "apkSha256": "b55dff89d28a1105e568c0c9d98fec0d9cae2e6d995330dfbcb680f66d3141df",
-  "apkName": "maba-docter-v1.1.5.apk",
-  "apkSizeBytes": 5468784,
-  "body": "新增 5 套严格按广西中医药大学《医古文》期末真题六大题型设计的 100 分完整模拟卷（广中模拟A、广中模拟B + 广中冲刺1/2/3），全库扩充至 17 套卷 / 434 道真题；新增《素问·上古天真论》《不失人情论》《用药如用兵论》《汗下吐三法该尽治病诠》等经典阅读理解与完整现代汉语译文。"
+  "apkSha256": "76e0ce3b5b5ce7ec36f9201581734d0a76d6145eaa2b1c156256db11f002c3a7",
+  "apkName": "maba-docter-v1.1.6.apk",
+  "apkSizeBytes": 5483470,
+  "body": "紧急跟进期末最新考纲：新增第 9 篇精读《汉书·艺文志》（总序+方技略四家，配全字注音、逐句译注、导图与 17 题 100 分独立专项卷）；全面重制 3 套冲刺模拟卷（广中冲刺 1/2/3），大幅加权汉字六书、部首、通假、古今异义、异体字、词类活用与特殊语序；知识点总表首栏置顶「默写用字铁律（答题用简体，但古字藏府、通假荣卫、异体麤/菑必须保留）」及六书部首速查。全库扩充至 9 篇精读、18 套卷 / 451 题。"
 }

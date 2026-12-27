@@ -88,7 +88,7 @@ export function YiguwenKnowledgeModal({ open, onClose }: YiguwenKnowledgeModalPr
                 医古文期末知识点总表
               </h2>
               <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
-                八大专题 · 共 {YIGUWEN_KNOWLEDGE_ITEMS.length} 条高频考点 · 支持遮挡背诵
+                九大专题 · 共 {YIGUWEN_KNOWLEDGE_ITEMS.length} 条高频考点 · 含六书部首与默写用字规范
               </p>
             </div>
           </div>
@@ -313,7 +313,7 @@ export function YiguwenKnowledgeModal({ open, onClose }: YiguwenKnowledgeModalPr
                   ) : (
                     <>
                       <p
-                        className="text-xs leading-relaxed"
+                        className="text-xs leading-relaxed whitespace-pre-line"
                         style={{ color: 'var(--text-primary)' }}
                       >
                         {item.keyPoint}

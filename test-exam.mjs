@@ -24,14 +24,14 @@ try {
   } = await load('utils/exam')
   const texts = new Map(ARTICLES.map(a => ['《'+a.titleSc+'》',
     clean(a.paragraphs.flatMap(p => p.segments.map(s => s.sc)).join(''))]))
-  assert.equal(bank.length,434)
+  assert.equal(bank.length,451)
   assert.equal(new Set(bank.map(x=>x.q.id)).size, bank.length)
   assert.equal(new Set(bank.map(x=>x.q.stem.trim())).size,bank.length)
   const keys = ['BCBBCCBCBC','BBCABCBABB','CBBABBABDB','DBCDDBABBB','CDACCACBDD',
-    'CDDCABBDDC','BDDDDBACCB','BBBCBCDCBA','DCBADCDCBA','BDACBADCAB','CADBACDBAC',
+    'CDDCABBDDC','BDDDDBACCB','BBBCBCDCBA','DCBADCDCBA','BDACBADCAB','CADBACDBAC','BCADCADBCA',
     'ACDDAAACCCDCACBBDDACDBAADBBDBBCAAEBDDBBBBBDABDABABBDCCBE',
     'AAAACCBCDA','BBAADADBDD',
-    'BCADCBADBC','CADBACBDAC','DBCABDCABA']
+    'DACCDBADCB','CADCBACDBB','DDABBBDCAB']
   assert.equal(EXAM_PAPERS.length,keys.length)
   for (const [i,p] of EXAM_PAPERS.entries()) {
     const qs = p.sections.flatMap(s=>s.questions)
@@ -71,7 +71,7 @@ try {
       assert(texts.get(q.sourceTag).includes(clean(part)),q.id+' '+part)
     }
   }
-  assert.equal(texts.size,8)
+  assert.equal(texts.size,9)
   assert.equal(poolFor('','','gx').length,229)
   assert.equal(poolFor('','','frequent').length,26)
   assert.equal(bank.filter(x=>x.q.options?.length===5).length,23)
@@ -141,7 +141,7 @@ try {
     parseStaticManifest,
     shouldPromptUpdate,
   } = await load('utils/updateChecker')
-  assert.equal(APP_VERSION, 'v1.1.5')
+  assert.equal(APP_VERSION, 'v1.1.6')
 
   // 医古文期末知识点总表与长句题目原句译文校验
   const {
@@ -149,7 +149,7 @@ try {
     YIGUWEN_KNOWLEDGE_ITEMS,
   } = await load('data/yiguwenKnowledge')
   const { getQuestionTranslation } = await load('data/exams/translations')
-  assert.equal(YIGUWEN_KNOWLEDGE_CATEGORIES.length, 8)
+  assert.equal(YIGUWEN_KNOWLEDGE_CATEGORIES.length, 9)
   assert.ok(YIGUWEN_KNOWLEDGE_ITEMS.length >= 60)
   assert.equal(
     new Set(YIGUWEN_KNOWLEDGE_ITEMS.map((item) => item.id)).size,
@@ -304,7 +304,7 @@ try {
   }
   assert.equal(choices.filter(q=>q.source==='校内资料改编').length,30)
   assert(searchZhongjiAll('足少阴肾经').some(h=>h.kind==='table'))
-  console.log('医古文 434 题、中基 10 关/50 闪卡/6 表/32 配对/120 选择题/40 填空/10 套 40 分模考、全库搜索与静态更新检测全部通过')
+  console.log('医古文 9 篇/451 题、中基 10 关/50 闪卡/6 表/32 配对/120 选择题/40 填空/10 套 40 分模考、全库搜索与静态更新检测全部通过')
 } finally {
   await server.close()
 }
