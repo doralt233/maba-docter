@@ -344,7 +344,16 @@ export function ExamView({
           </details>
 
           <div className="space-y-3.5">
-            {[...EXAM_PAPERS].sort((a,b) => Number(b.id === 'gx-bank') - Number(a.id === 'gx-bank')).map((paper) => {
+            {[...EXAM_PAPERS].sort((a,b) => {
+              const rank = (id: string) =>
+                id === 'gx-sim-a' ? 6 :
+                id === 'gx-sim-b' ? 5 :
+                id === 'gx-sim-1' ? 4 :
+                id === 'gx-sim-2' ? 3 :
+                id === 'gx-sim-3' ? 2 :
+                id === 'gx-bank' ? 1 : 0;
+              return rank(b.id) - rank(a.id);
+            }).map((paper) => {
               const paperAnswers = allAnswers[paper.id] ?? {};
               const stats = statsFor(paper, paperAnswers);
               const qCount = paper.sections.reduce((n, sec) => n + sec.questions.length, 0);
@@ -530,7 +539,7 @@ export function ExamView({
           style={{ color: 'var(--text-primary)' }}
         >
           {q.origins && <span className="block mb-2 text-xs leading-relaxed" style={{color: 'var(--accent-celadon)'}}>
-              广西 · {q.id.slice(3)} {'★'.repeat(q.origins.length)} · {q.origins.join(' / ')}
+              {q.id.startsWith('gx-') ? `广西 · ${q.id.slice(3)} ${'★'.repeat(q.origins.length)} · ${q.origins.join(' / ')}` : `真题来源 · ${q.origins.join(' / ')}`}
             </span>}
             {q.stem}
         </p>

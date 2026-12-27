@@ -555,7 +555,7 @@ export function WrongBookView({
                       style={{ color: 'var(--text-primary)' }}
                     >
                       {q.origins && <span className="block mb-2 text-xs leading-relaxed" style={{color: 'var(--accent-celadon)'}}>
-              广西 · {q.id.slice(3)} {'★'.repeat(q.origins.length)} · {q.origins.join(' / ')}
+              {q.id.startsWith('gx-') ? `广西 · ${q.id.slice(3)} ${'★'.repeat(q.origins.length)} · ${q.origins.join(' / ')}` : `真题来源 · ${q.origins.join(' / ')}`}
             </span>}
             {q.stem}
                     </p>
