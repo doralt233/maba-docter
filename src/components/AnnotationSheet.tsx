@@ -107,16 +107,29 @@ export function AnnotationSheet({
                 </span>
               </div>
 
-              <div className="flex items-center gap-2 mt-2 font-sans">
+              <div className="flex flex-wrap items-center gap-2 mt-2 font-sans">
                 {annotation.tag && (
                   <span
                     className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium"
-                    style={{
-                      backgroundColor: 'var(--accent-cinnabar-soft)',
-                      color: 'var(--accent-cinnabar)',
-                    }}
+                    style={
+                      annotation.tag === '古今字'
+                        ? { backgroundColor: 'var(--special-gujin-soft)', color: 'var(--special-gujin)' }
+                        : annotation.tag === '通假字'
+                          ? { backgroundColor: 'var(--special-tongjia-soft)', color: 'var(--special-tongjia)' }
+                          : annotation.tag === '异体字'
+                            ? { backgroundColor: 'var(--special-yiti-soft)', color: 'var(--special-yiti)' }
+                            : { backgroundColor: 'var(--accent-cinnabar-soft)', color: 'var(--accent-cinnabar)' }
+                    }
                   >
                     {annotation.tag}
+                  </span>
+                )}
+                {(annotation.tag === '古今字' || annotation.tag === '通假字' || annotation.tag === '异体字') && (
+                  <span
+                    className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium"
+                    style={{ backgroundColor: 'var(--bg-surface)', color: 'var(--text-secondary)' }}
+                  >
+                    默写保留原字
                   </span>
                 )}
                 <span className="text-xs" style={{ color: 'var(--text-muted)' }}>

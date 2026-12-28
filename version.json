@@ -1,17 +1,17 @@
 {
-  "version": "v1.1.6",
-  "name": "中医大学习 v1.1.6（新增《汉书·艺文志》与新考纲古汉语冲刺卷）",
-  "publishedAt": "2026-12-27T05:48:00Z",
-  "htmlUrl": "https://github.com/doralt233/maba-docter/releases/tag/v1.1.6",
-  "apkUrl": "https://github.com/doralt233/maba-docter/releases/download/v1.1.6/maba-docter-v1.1.6.apk",
+  "version": "v1.1.7",
+  "name": "中医大学习 v1.1.7（全9篇简体保留特殊字并异色高亮 + 仓库更名 manba-doctor）",
+  "publishedAt": "2026-12-28T05:50:00Z",
+  "htmlUrl": "https://github.com/doralt233/manba-doctor/releases/tag/v1.1.7",
+  "apkUrl": "https://github.com/doralt233/manba-doctor/releases/download/v1.1.7/manba-doctor-v1.1.7.apk",
   "apkMirrors": [
     "https://gh-proxy.org/",
     "https://edgeone.gh-proxy.org/",
     "https://ghproxy.vip/",
     "https://wget.la/"
   ],
-  "apkSha256": "76e0ce3b5b5ce7ec36f9201581734d0a76d6145eaa2b1c156256db11f002c3a7",
-  "apkName": "maba-docter-v1.1.6.apk",
-  "apkSizeBytes": 5483470,
-  "body": "紧急跟进期末最新考纲：新增第 9 篇精读《汉书·艺文志》（总序+方技略四家，配全字注音、逐句译注、导图与 17 题 100 分独立专项卷）；全面重制 3 套冲刺模拟卷（广中冲刺 1/2/3），大幅加权汉字六书、部首、通假、古今异义、异体字、词类活用与特殊语序；知识点总表首栏置顶「默写用字铁律（答题用简体，但古字藏府、通假荣卫、异体麤/菑必须保留）」及六书部首速查。全库扩充至 9 篇精读、18 套卷 / 451 题。"
+  "apkSha256": "76f5d9fbd62762048bf2e457e038f3754b3fa697825a7f289619e6615ddb2761",
+  "apkName": "manba-doctor-v1.1.7.apk",
+  "apkSizeBytes": 5485649,
+  "body": "1. 全 9 篇医古文简体正文全面保留默写必留特殊字（古今字如五藏六府/藏气/胸藏/府藏/涂/案/差/县/支、通假字如血脉荣卫/揲荒爪幕/治穰/阙/齐、异体字如至麤/菑/祐/瞚/箴/晻/酢），同步校订译文、字典与题库原文引用；2. 正文与注释卡片新增三色异色高亮（靛青=古今字、琥珀=通假字、梅紫=异体字、朱砂=其他重点词），篇首配特殊字色标图例，三套主题全适配；3. 仓库正式更正为 doralt233/manba-doctor，同步更新应用内检测更新与下载链路。"
 }

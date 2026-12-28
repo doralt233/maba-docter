@@ -141,7 +141,7 @@ try {
     parseStaticManifest,
     shouldPromptUpdate,
   } = await load('utils/updateChecker')
-  assert.equal(APP_VERSION, 'v1.1.6')
+  assert.equal(APP_VERSION, 'v1.1.7')
 
   // 医古文期末知识点总表与长句题目原句译文校验
   const {
@@ -177,7 +177,7 @@ try {
   const sampleSha = '0123456789abcdef'.repeat(4)
   const parsedWithMirrors = parseStaticManifest({
     version: '1.1.3',
-    apkUrl: 'https://github.com/doralt233/maba-docter/releases/download/v1.1.3/app.apk',
+    apkUrl: 'https://github.com/doralt233/manba-doctor/releases/download/v1.1.3/app.apk',
     apkMirrors: ['https://edgeone.gh-proxy.org/', 'https://gh-proxy.org/'],
     apkSha256: sampleSha.toUpperCase(),
   })
@@ -185,9 +185,9 @@ try {
   assert.equal(parsedWithMirrors?.apkMirrors?.length, 2)
   const candidateUrls = buildApkCandidateUrls(parsedWithMirrors?.apkUrl, parsedWithMirrors?.apkMirrors)
   assert.equal(candidateUrls.length, 3)
-  assert.equal(candidateUrls[0], 'https://edgeone.gh-proxy.org/https://github.com/doralt233/maba-docter/releases/download/v1.1.3/app.apk')
-  assert.equal(candidateUrls[2], 'https://github.com/doralt233/maba-docter/releases/download/v1.1.3/app.apk')
-  assert.equal(buildApkCandidateUrls('https://github.com/doralt233/maba-docter/releases/download/v1.1.3/app.apk').length, 5)
+  assert.equal(candidateUrls[0], 'https://edgeone.gh-proxy.org/https://github.com/doralt233/manba-doctor/releases/download/v1.1.3/app.apk')
+  assert.equal(candidateUrls[2], 'https://github.com/doralt233/manba-doctor/releases/download/v1.1.3/app.apk')
+  assert.equal(buildApkCandidateUrls('https://github.com/doralt233/manba-doctor/releases/download/v1.1.3/app.apk').length, 5)
   assert.equal(getDownloadSourceLabel(candidateUrls[0]), '加速线路 (EdgeOne)')
   assert.equal(getDownloadSourceLabel(candidateUrls[2]), 'GitHub 官方直连')
   assert.equal(normalizeVersion('1.0.9'), 'v1.0.9')

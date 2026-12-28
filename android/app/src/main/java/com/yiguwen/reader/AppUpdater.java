@@ -36,7 +36,7 @@ public class AppUpdater extends Plugin {
     private static final int CONNECT_TIMEOUT_MS = 10000;
     private static final int READ_TIMEOUT_MS = 20000;
     private static final String USER_AGENT =
-        "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/126.0 Mobile Safari/537.36 ZhongyiDaxuexi/1.1.6";
+        "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/126.0 Mobile Safari/537.36 ZhongyiDaxuexi/1.1.7";
 
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private final AtomicBoolean cancelled = new AtomicBoolean(false);
@@ -50,7 +50,7 @@ public class AppUpdater extends Plugin {
 
     private File getUpdateFile(String rawName) {
         String safeName = (rawName == null || rawName.trim().isEmpty())
-            ? "maba-docter-update.apk"
+            ? "manba-doctor-update.apk"
             : rawName.replaceAll("[^a-zA-Z0-9._-]", "_");
         if (!safeName.toLowerCase(Locale.ROOT).endsWith(".apk")) {
             safeName = safeName + ".apk";
@@ -273,7 +273,7 @@ public class AppUpdater extends Plugin {
 
     @PluginMethod
     public void installDownloaded(PluginCall call) {
-        String fileName = call.getString("fileName", "maba-docter-update.apk");
+        String fileName = call.getString("fileName", "manba-doctor-update.apk");
         File target = getUpdateFile(fileName);
         if (!isValidApkZip(target)) {
             call.reject("安装包不存在或已损坏，请重新下载");
@@ -301,7 +301,7 @@ public class AppUpdater extends Plugin {
             return;
         }
         cancelled.set(false);
-        String fileName = call.getString("fileName", "maba-docter-update.apk");
+        String fileName = call.getString("fileName", "manba-doctor-update.apk");
         String expectedSha256 = normalizeSha256(call.getString("sha256", null));
         File targetFile = getUpdateFile(fileName);
         File tempFile = new File(targetFile.getParentFile(), targetFile.getName() + ".part");

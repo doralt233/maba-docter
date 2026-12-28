@@ -213,6 +213,15 @@ export function ArticleReader({
           );
         }
 
+        const tagClass =
+          seg.annotation?.tag === '古今字'
+            ? 'term-gujin'
+            : seg.annotation?.tag === '通假字'
+              ? 'term-tongjia'
+              : seg.annotation?.tag === '异体字'
+                ? 'term-yiti'
+                : '';
+
         return (
           <span
             key={`${seg.id}-${script}`}
@@ -227,10 +236,11 @@ export function ArticleReader({
             className={[
               'term-btn',
               settings.showHighlights ? 'term-btn-marked' : '',
+              settings.showHighlights ? tagClass : '',
               isPulsedSeg ? 'jump-highlight-pulse' : '',
             ].join(' ')}
             style={
-              isSaved && settings.showHighlights
+              isSaved && settings.showHighlights && !tagClass
                 ? { borderBottomColor: 'var(--accent-celadon)', borderBottomStyle: 'solid' }
                 : undefined
             }
@@ -287,7 +297,7 @@ export function ArticleReader({
               className="px-2 py-0.5 rounded font-medium"
               style={{ backgroundColor: 'var(--accent-cinnabar-soft)' }}
             >
-              卷{['一', '二', '三', '四', '五', '六', '七', '八'][currentIdx] ?? currentIdx + 1}
+              卷{['一', '二', '三', '四', '五', '六', '七', '八', '九'][currentIdx] ?? currentIdx + 1}
             </span>
             <span style={{ color: 'var(--text-secondary)' }}>{article.source}</span>
           </div>
@@ -332,11 +342,42 @@ export function ArticleReader({
               <>
                 <p className="mt-1.5">{article.intro}</p>
                 <p className="mt-2 pt-2 text-[11px]" style={{ borderTop: '1px dashed var(--border-subtle)', color: 'var(--text-muted)' }}>
-                  提示：轻点虚线字词查考点详注 · 长按拖选查译，或点顶栏“选词”后依次点首尾两字
+                  提示：轻点标注字词查考点详注 · 长按拖选查译，或点顶栏“选词”后依次点首尾两字
                 </p>
               </>
             )}
           </div>
+
+          {/* 特殊字异色高亮图例（简体保留原字规则） */}
+          {settings.showHighlights && (
+            <div
+              className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-xl px-3 py-2 text-[11px] font-sans"
+              style={{
+                backgroundColor: 'var(--bg-surface)',
+                border: '1px solid var(--border-subtle)',
+                color: 'var(--text-secondary)',
+              }}
+            >
+              <span className="font-medium" style={{ color: 'var(--text-primary)' }}>特殊字色标：</span>
+              <span className="inline-flex items-center gap-1">
+                <span className="inline-block w-2.5 h-2.5 rounded-sm" style={{ backgroundColor: 'var(--special-gujin)' }} />
+                <span style={{ color: 'var(--special-gujin)' }}>古今字</span>
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <span className="inline-block w-2.5 h-2.5 rounded-sm" style={{ backgroundColor: 'var(--special-tongjia)' }} />
+                <span style={{ color: 'var(--special-tongjia)' }}>通假字</span>
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <span className="inline-block w-2.5 h-2.5 rounded-sm" style={{ backgroundColor: 'var(--special-yiti)' }} />
+                <span style={{ color: 'var(--special-yiti)' }}>异体字</span>
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <span className="inline-block w-2.5 h-2.5 rounded-sm" style={{ backgroundColor: 'var(--accent-cinnabar)' }} />
+                <span>其他重点词</span>
+              </span>
+              <span className="text-[10px] opacity-80">（简体正文已保留默写必留原字）</span>
+            </div>
+          )}
         </header>
 
         {/* 正文段落区 */}

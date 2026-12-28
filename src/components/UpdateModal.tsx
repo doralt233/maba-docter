@@ -103,7 +103,7 @@ export function UpdateModal({
   const dateText = formatDate(release.publishedAt);
   const sizeText = formatSize(release.apkSizeBytes);
   const lines = cleanMarkdownLines(release.body);
-  const targetFileName = release.apkName || `maba-docter-${release.version}.apk`;
+  const targetFileName = release.apkName || `manba-doctor-${release.version}.apk`;
   const candidateUrls = buildApkCandidateUrls(release.apkUrl, release.apkMirrors);
   const primaryDownloadUrl = candidateUrls[0] || release.apkUrl;
 

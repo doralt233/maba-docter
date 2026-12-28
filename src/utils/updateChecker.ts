@@ -1,7 +1,7 @@
 import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 
-export const APP_VERSION = 'v1.1.6';
-export const GITHUB_REPO = 'doralt233/maba-docter';
+export const APP_VERSION = 'v1.1.7';
+export const GITHUB_REPO = 'doralt233/manba-doctor';
 export const GITHUB_RELEASES_URL = `https://github.com/${GITHUB_REPO}/releases`;
 export const GITHUB_RAW_VERSION_URL = `https://raw.githubusercontent.com/${GITHUB_REPO}/main/version.json`;
 export const GITHUB_FASTLY_CDN_VERSION_URL = `https://fastly.jsdelivr.net/gh/${GITHUB_REPO}@main/version.json`;

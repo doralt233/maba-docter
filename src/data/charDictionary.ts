@@ -1460,4 +1460,5 @@ export const CLASSICAL_CHAR_DICT: Record<string, CharDictEntry> = {
   迂: { pinyin: 'yū', pos: '字义', meaning: '迂阔、不切实际' },
   弥: { pinyin: 'mí', pos: '字义', meaning: '更加、越发' },
   政: { pinyin: 'zhèng', pos: '字义', meaning: '政事、国政' },
+  麤: { pinyin: 'cū', pos: '形容词', meaning: '同“粗”，粗疏、粗略（异体字，默写须保留原字）' },
 };
